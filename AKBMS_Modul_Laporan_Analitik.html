@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKBMS • Laporan & Analitik</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#202521;--card:#101211;--line:#343936;--text:#f3f5f3;--muted:#a9b0ac;--green:#176c50;--pale:#bfe8d4;--red:#49251f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:980px;margin:auto;padding:18px 14px 42px}.hero,.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;margin-bottom:16px}.hero h1{font-size:25px;margin:0 0 6px}.hero p,.muted,.hint{color:var(--muted);line-height:1.55}.card h2{font-size:20px;margin:0 0 16px}label{display:block;color:var(--muted);font-weight:600;margin:12px 0 7px}input,select,button{font:inherit;border-radius:14px;border:1px solid var(--line);padding:13px;background:#191d1a;color:var(--text);width:100%;min-height:48px}button{background:var(--green);border:0;font-weight:700;margin-top:14px;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.kpi{border:1px solid var(--line);border-radius:16px;padding:14px}.kpi small{color:var(--muted);display:block}.kpi strong{display:block;color:var(--pale);font-size:21px;margin-top:6px;overflow-wrap:anywhere}.msg{padding:12px;border-radius:12px;background:#1b2921;color:var(--pale);margin:12px 0}.err{background:#351f1b;color:#ffb7a8}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.right{text-align:right}.empty{color:var(--muted);padding:12px 0}@media(max-width:620px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.hero,.card{padding:16px}}
+</style></head>
+<body><main>
+<section class="hero"><h1>Laporan & Analitik AKBMS</h1><p>Pantau omzet, penjualan per outlet, dan menu terlaris berdasarkan laporan yang sudah dikirim.</p></section>
+<section id="login" class="card" hidden><h2>Masuk ke AKBMS</h2><form id="loginForm"><label>Email</label><input id="email" type="email" required><label>Password</label><input id="password" type="password" required><button>Masuk</button></form><p id="loginMsg" class="hint"></p></section>
+<section id="app" hidden>
+<div id="message"></div>
+<section class="card"><h2>Filter laporan</h2><div class="grid"><div><label>Dari tanggal</label><input id="fromDate" type="date"></div><div><label>Sampai tanggal</label><input id="toDate" type="date"></div></div><label>Outlet</label><select id="branch"><option value="all">Semua outlet yang dapat diakses</option></select><button id="apply">Tampilkan laporan</button></section>
+<section class="card"><h2>Ringkasan omzet</h2><div class="kpis"><div class="kpi"><small>Total omzet</small><strong id="revenue">Rp0</strong></div><div class="kpi"><small>Produk terjual</small><strong id="quantity">0</strong></div><div class="kpi"><small>Laporan masuk</small><strong id="reports">0</strong></div></div><p class="hint" id="period"></p></section>
+<section class="card"><h2>Omzet per outlet</h2><div id="byBranch" class="scroll"></div></section>
+<section class="card"><h2>Penjualan per produk</h2><div id="byProduct" class="scroll"></div></section>
+<section class="card"><h2>Riwayat laporan</h2><div id="history" class="scroll"></div></section>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);let sb,user,branches=[],memberships=[];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'Rp'+Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:0});
+const qty=v=>Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:3});
+function message(t,e=false){$('message').innerHTML=t?`<div class="msg ${e?'err':''}">${esc(t)}</div>`:''}
+function client(){let u=localStorage.getItem('akbms_supabase_url'),k=localStorage.getItem('akbms_supabase_anon_key');return u&&k?window.supabase.createClient(u,k):null}
+function table(rows,headers){if(!rows.length)return '<p class="empty">Belum ada data pada periode ini.</p>';return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`}
+function monthStart(){let d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toLocaleDateString('en-CA')}
+async function loadIdentity(session){
+ user=session.user;
+ const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',user.id);
+ if(me)throw me;memberships=m||[];
+ const {data:b,error:be}=await sb.from('branches').select('id,branch_name,branch_code,is_active').eq('is_active',true).order('branch_name');
+ if(be)throw be;branches=(b||[]).filter(x=>memberships.some(r=>['owner','central_admin'].includes(r.role)||r.branch_id===x.id));
+ if(!branches.length)throw Error('Akun ini belum memiliki akses ke outlet aktif.');
+ $('branch').innerHTML='<option value="all">Semua outlet yang dapat diakses</option>'+branches.map(x=>`<option value="${x.id}">${esc(x.branch_name)} (${esc(x.branch_code)})</option>`).join('');
+ $('login').hidden=true;$('app').hidden=false;
+}
+async function loadReport(){
+ message('');
+ const from=$('fromDate').value,to=$('toDate').value,branchId=$('branch').value;
+ if(!from||!to||from>to)throw Error('Rentang tanggal tidak valid.');
+ let q=sb.from('daily_sales').select('id,branch_id,sales_date,status,total_quantity,total_revenue,submitted_at').eq('status','submitted').gte('sales_date',from).lte('sales_date',to).order('sales_date',{ascending:false});
+ if(branchId!=='all')q=q.eq('branch_id',branchId);
+ const {data:sales,error}=await q;if(error)throw error;
+ const allowed=new Set(branches.map(b=>b.id));
+ const rows=(sales||[]).filter(s=>allowed.has(s.branch_id));
+ const saleIds=rows.map(s=>s.id);
+ let items=[];
+ if(saleIds.length){
+  const {data:it,error:ie}=await sb.from('daily_sales_items').select('daily_sale_id,menu_product_id,quantity,unit_price,line_total').in('daily_sale_id',saleIds);
+  if(ie)throw ie;items=it||[];
+ }
+ const productIds=[...new Set(items.map(i=>i.menu_product_id))];
+ let products=[];
+ if(productIds.length){const {data:p,error:pe}=await sb.from('products').select('id,product_name').in('id',productIds);if(pe)throw pe;products=p||[]}
+ const pmap=new Map(products.map(p=>[p.id,p.product_name]));
+ const bmap=new Map(branches.map(b=>[b.id,b.branch_name]));
+ const revenue=rows.reduce((a,s)=>a+Number(s.total_revenue||0),0);
+ const totalQty=rows.reduce((a,s)=>a+Number(s.total_quantity||0),0);
+ $('revenue').textContent=money(revenue);$('quantity').textContent=qty(totalQty);$('reports').textContent=qty(rows.length);
+ $('period').textContent=`Periode ${from} sampai ${to} • ${branchId==='all'?'Semua outlet yang dapat diakses':bmap.get(branchId)||'Outlet terpilih'}`;
+ const branchAgg=new Map();rows.forEach(s=>{let x=branchAgg.get(s.branch_id)||{qty:0,revenue:0,count:0};x.qty+=Number(s.total_quantity||0);x.revenue+=Number(s.total_revenue||0);x.count++;branchAgg.set(s.branch_id,x)});
+ $('byBranch').innerHTML=table([...branchAgg.entries()].sort((a,b)=>b[1].revenue-a[1].revenue).map(([id,x])=>`<tr><td>${esc(bmap.get(id)||'Outlet')}</td><td>${qty(x.count)}</td><td>${qty(x.qty)}</td><td class="right">${money(x.revenue)}</td></tr>`),['Outlet','Laporan','Qty','Omzet']);
+ const prodAgg=new Map();items.forEach(i=>{let x=prodAgg.get(i.menu_product_id)||{qty:0,revenue:0};x.qty+=Number(i.quantity||0);x.revenue+=Number(i.line_total||0);prodAgg.set(i.menu_product_id,x)});
+ $('byProduct').innerHTML=table([...prodAgg.entries()].sort((a,b)=>b[1].qty-a[1].qty).map(([id,x])=>`<tr><td>${esc(pmap.get(id)||'Menu')}</td><td>${qty(x.qty)}</td><td class="right">${money(x.revenue)}</td></tr>`),['Produk','Terjual','Omzet']);
+ $('history').innerHTML=table(rows.map(s=>`<tr><td>${esc(s.sales_date)}</td><td>${esc(bmap.get(s.branch_id)||'Outlet')}</td><td>${qty(s.total_quantity)}</td><td class="right">${money(s.total_revenue)}</td></tr>`),['Tanggal','Outlet','Qty','Omzet']);
+ if(!rows.length)message('Belum ada laporan penjualan pada rentang tanggal dan outlet yang dipilih.');
+}
+$('apply').onclick=()=>loadReport().catch(e=>message(e.message||String(e),true));
+$('branch').onchange=()=>loadReport().catch(e=>message(e.message||String(e),true));
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();let {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){$('loginMsg').textContent=error.message;return}try{await loadIdentity(data.session);await loadReport()}catch(x){$('loginMsg').textContent=x.message}});
+(async()=>{sb=client();$('fromDate').value=monthStart();$('toDate').value=new Date().toLocaleDateString('en-CA');if(!sb){$('login').hidden=false;$('loginMsg').textContent='Koneksi Supabase belum disetel. Buka halaman login AKBMS terlebih dahulu pada browser ini.';return}try{const {data:{session}}=await sb.auth.getSession();if(session){await loadIdentity(session);await loadReport()}else $('login').hidden=false}catch(e){$('login').hidden=false;$('loginMsg').textContent=e.message}})();
+</script></body></html>
