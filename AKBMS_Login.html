@@ -44,7 +44,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
 
   <section id="inviteView" class="hidden">
     <h2 style="font-size:18px;margin:0 0 5px">Aktivasi akun karyawan</h2>
-    <p class="muted">Undangan berhasil diverifikasi. Buat password untuk akun AKBMS Anda.</p>
+    <p class="muted">Tautan terverifikasi. Buat atau perbarui password akun AKBMS Anda.</p>
     <form id="inviteForm">
       <div class="field"><label for="newPassword">Password baru</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Minimal 8 karakter"></div>
       <div class="field"><label for="confirmPassword">Ulangi password baru</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Ulangi password"></div>
@@ -206,7 +206,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     const hashParams=new URLSearchParams(window.location.hash.replace(/^#/,''));
     const queryParams=new URLSearchParams(window.location.search);
     const authError=hashParams.get('error_description')||queryParams.get('error_description');
-    const inviteFlow=hashParams.get('type')==='invite'||queryParams.get('type')==='invite';
+    const inviteFlow=['invite','recovery','signup'].includes(hashParams.get('type')||queryParams.get('type'));
     if(authError)show('loginMessage','Tautan autentikasi gagal: '+authError,'error');
     if (client) {
       const result=await client.auth.getSession();
