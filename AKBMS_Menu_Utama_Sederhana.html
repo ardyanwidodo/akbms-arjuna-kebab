@@ -39,10 +39,11 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   <div class="brand"><div class="logo">AK</div><div><strong id="brandName">Arjuna Kebab</strong><small>AKBMS</small></div></div>
   <nav class="nav">
    <a class="active" href="#beranda">⌂ &nbsp; Beranda</a>
-   <a href="AKBMS_Modul_POS_Kasir.html">▣ &nbsp; Kasir</a>
-   <a href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html">▤ &nbsp; Stok & Gudang</a>
-   <a href="AKBMS_Modul_Kas_Serah_Terima.html">◫ &nbsp; Kas & Pengeluaran</a>
-   <a href="AKBMS_Laporan_Keuangan_Aman.html">▥ &nbsp; Laporan</a>
+   <a data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir.html">▣ &nbsp; Kasir</a>
+   <a data-roles="owner,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html">▤ &nbsp; Stok & Gudang</a>
+   <a data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Kas_Serah_Terima.html">◫ &nbsp; Kas & Serah Terima</a>
+   <a data-roles="owner,manajer_cabang" href="AKBMS_Laporan_Keuangan_Aman.html">▥ &nbsp; Laporan Keuangan</a>
+   <a data-roles="admin_pusat" href="AKBMS_Modul_Laporan_Penjualan_Admin.html">▤ &nbsp; Laporan Penjualan</a>
   </nav>
   <div class="side-bottom"><button class="logout" id="logoutSide">Keluar</button></div>
  </aside>
