@@ -189,11 +189,20 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     if (!client) { show('loginMessage','Atur koneksi Supabase terlebih dahulu.','error'); return; }
     const email=$('email').value.trim();
     if (!email) { show('loginMessage','Isi email akun terlebih dahulu, lalu klik Lupa password.','error'); return; }
-    const redirect=window.location.href.split('#')[0];
+    const redirect=window.location.origin+'/akbms-arjuna-kebab/AKBMS_Login.html';
     const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:redirect});
     if (error) show('loginMessage','Permintaan reset gagal: '+error.message,'error');
     else show('loginMessage','Jika email terdaftar, instruksi reset password akan dikirim. Periksa inbox dan folder spam.','success');
   });
+  // Tangkap event recovery dari Supabase sebelum pemeriksaan sesi awal.
+  // Supabase mengirim PASSWORD_RECOVERY setelah tautan reset diverifikasi.
+  const authListener = client?.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY' && session) {
+      showInvite();
+      clear('inviteMessage');
+    }
+  });
+
   $('logoutBtn').addEventListener('click', async () => {
     if (!client) return;
     const {error}=await client.auth.signOut();
