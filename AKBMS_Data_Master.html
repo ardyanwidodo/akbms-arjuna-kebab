@@ -131,7 +131,7 @@ async function openStaffDetail(r){
  $('detailStatus').textContent=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
  $('detailPhone').textContent=r.phone||'—';$('detailEmail').textContent=r.email||'—';
  $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
- fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Tidak ada outlet (Admin global)</option>');
+ fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Pilih outlet</option>');$('detailBranch').options[0].textContent='Pilih outlet';
  $('detailRole').value='employee';
  if(r.auth_user_id){
   const {data:allMemberships}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',r.auth_user_id);
@@ -151,7 +151,7 @@ async function openStaffDetail(r){
     const connect=document.createElement('button');connect.type='button';connect.textContent='Hubungkan akun';connect.disabled=true;sel.addEventListener('change',()=>connect.disabled=!sel.value);
     connect.addEventListener('click',async()=>{
      connect.disabled=true;connect.textContent='Menghubungkan…';
-     const branchId=$('detailBranch').value||null;if(!branchId&&$('detailRole').value!=='central_admin'){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
+     const branchId=$('detailBranch').value||null;if(!branchId&&$('detailRole').value==='employee'){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      const {error:saveBranchError}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:r.id,branch_id:branchId,role:$('detailRole').value}});
      if(saveBranchError){show('Gagal menyimpan penempatan: '+saveBranchError.message,true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:sel.value,role:$('detailRole').value}});
@@ -210,6 +210,7 @@ async function init(){
  }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
 }
 function activateTab(id){if(!['staff','branch','product','settings'].includes(id)||(!isOwner&&['branch','settings'].includes(id)))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product','settings'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
+$('detailRole').addEventListener('change',()=>{$('detailBranch').options[0].textContent=$('detailRole').value==='central_admin'?'Semua outlet (Admin global)':$('detailRole').value==='branch_manager'?'Semua outlet (Manager global)':'Pilih outlet';});
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{activateTab(btn.dataset.tab);history.replaceState(null,'','#'+btn.dataset.tab);}));
 $('activeStaffBtn').addEventListener('click',()=>{employeeView='active';load();});
 $('resignedStaffBtn').addEventListener('click',()=>{employeeView='resigned';load();});
