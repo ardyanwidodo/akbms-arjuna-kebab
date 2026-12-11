@@ -62,14 +62,6 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     <button id="logoutBtn" class="primary">Keluar</button>
   </section>
 
-  <details class="config" id="configDetails">
-    <summary>Pengaturan koneksi Supabase</summary>
-    <p class="muted">Koneksi Supabase AKBMS kini diatur otomatis. Karyawan tidak perlu memasukkan URL atau API key.</p>
-    <div class="field"><label for="projectUrl">Project URL</label><input id="projectUrl" type="url" placeholder="https://xxxx.supabase.co"></div>
-    <div class="field"><label for="anonKey">Publishable key / anon public key</label><input id="anonKey" type="password" autocomplete="off" placeholder="sb_publishable_... atau anon key"></div>
-    <button id="saveConfig" class="secondary" type="button">Simpan koneksi di browser ini</button>
-    <div id="configMessage" class="notice"></div>
-  </details>
   <div class="footer">AKBMS • Tahap awal autentikasi dan pemeriksaan peran</div>
 </main>
 <script>
@@ -88,7 +80,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
       localStorage.setItem('akbms_supabase_anon_key',AKBMS_SUPABASE_KEY);
       client=window.supabase.createClient(AKBMS_SUPABASE_URL,AKBMS_SUPABASE_KEY);
       return client;
-    } catch(e) { show('configMessage','Koneksi AKBMS gagal: '+e.message,'error'); return null; }
+    } catch(e) { show('loginMessage','Koneksi AKBMS gagal: '+e.message,'error'); return null; }
   };
   const roleLabel = role => ({
     owner:'OWNER', central_admin:'ADMIN PUSAT',
@@ -99,7 +91,6 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     $('loginView').classList.add('hidden');
     $('homeView').classList.add('hidden');
     $('inviteView').classList.remove('hidden');
-    $('configDetails').classList.add('hidden');
     document.title='Aktivasi akun — AKBMS';
   };
   const renderUser = async session => {
@@ -158,23 +149,10 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     }catch(err){show('inviteMessage','Aktivasi gagal: '+(err.message||String(err)),'error');}
     finally{btn.disabled=false;btn.textContent='Aktifkan akun';}
   });
-  $('saveConfig').addEventListener('click', async () => {
-    const url=$('projectUrl').value.trim().replace(/\/+$/,'');
-    const key=$('anonKey').value.trim();
-    if (!/^https:\/\/[^/]+\.supabase\.co$/.test(url) || !key) {
-      show('configMessage','Periksa Project URL dan anon/public key.','error'); return;
-    }
-    localStorage.setItem('akbms_supabase_url',url);
-    localStorage.setItem('akbms_supabase_anon_key',key);
-    client=window.supabase.createClient(url,key);
-    show('configMessage','Konfigurasi tersimpan di browser ini. Silakan login.','success');
-    const {data:{session}}=await client.auth.getSession();
-    await renderUser(session);
-  });
   $('loginForm').addEventListener('submit', async e => {
     e.preventDefault(); clear('loginMessage');
     if (!client) client=loadClient();
-    if (!client) { show('loginMessage','Atur koneksi Supabase terlebih dahulu pada bagian Pengaturan koneksi Supabase.','error'); return; }
+    if (!client) { show('loginMessage','Koneksi aplikasi belum tersedia. Silakan hubungi Admin Pusat.','error'); return; }
     const btn=$('loginBtn'); btn.disabled=true; btn.textContent='Memproses…';
     const {data,error}=await client.auth.signInWithPassword({
       email:$('email').value.trim(),password:$('password').value
@@ -186,7 +164,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
   $('forgotLink').addEventListener('click', async e => {
     e.preventDefault();
     if (!client) client=loadClient();
-    if (!client) { show('loginMessage','Atur koneksi Supabase terlebih dahulu.','error'); return; }
+    if (!client) { show('loginMessage','Koneksi aplikasi belum tersedia. Silakan hubungi Admin Pusat.','error'); return; }
     const email=$('email').value.trim();
     if (!email) { show('loginMessage','Isi email akun terlebih dahulu, lalu klik Lupa password.','error'); return; }
     const redirect=window.location.origin+'/akbms-arjuna-kebab/AKBMS_Login.html';
@@ -201,10 +179,6 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     else await renderUser(null);
   });
   window.addEventListener('load', async () => {
-    const url=localStorage.getItem('akbms_supabase_url') || '';
-    const key=localStorage.getItem('akbms_supabase_anon_key') || '';
-    $('projectUrl').value=url;
-    $('anonKey').value=key;
     client=loadClient();
     // Daftarkan listener segera setelah client dibuat agar event recovery
     // tidak terlewat saat Supabase memproses token dari URL.
