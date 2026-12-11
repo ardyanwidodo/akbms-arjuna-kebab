@@ -17,7 +17,7 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 @media(max-width:600px){main{padding:18px 12px 40px}.grid{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{padding:15px}.item{align-items:flex-start}}
 </style></head><body>
 <header><div class="brand">ARJUNA KEBAB • AKBMS</div><a href="AKBMS_Menu_Utama_Sederhana.html">← Beranda</a></header>
-<div id="login" class="login hidden"><h2>Masuk diperlukan</h2><p class="muted">Silakan login melalui halaman AKBMS, lalu buka kembali halaman Data Master.</p><a href="AKBMS_Login.html">Buka halaman login →</a></div>
+<div id="login" class="login"><h2>Masuk diperlukan</h2><p class="muted">Silakan login melalui halaman AKBMS, lalu buka kembali halaman Data Master.</p><a href="AKBMS_Login.html">Buka halaman login →</a></div>
 <main id="app" class="hidden"><div><div class="muted">PENGELOLAAN DATA</div><h1>Data Master</h1><div class="muted">Tambah karyawan, outlet, dan menu/produk. Perubahan hanya tersimpan setelah berhasil disimpan ke Supabase.</div></div>
 <div id="msg" aria-live="polite"></div>
 <nav class="tabs"><button class="tab active" data-tab="staff">＋ Karyawan</button><button class="tab" data-tab="branch">＋ Outlet</button><button class="tab" data-tab="product">＋ Menu / Produk</button></nav>
@@ -53,6 +53,8 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const url=localStorage.getItem('akbms_supabase_url'),key=localStorage.getItem('akbms_supabase_anon_key');
+window.addEventListener('error',e=>{const box=document.getElementById('login');if(box){box.classList.remove('hidden');box.querySelector('h2').textContent='Halaman mengalami kesalahan';box.querySelector('p').textContent='Detail: '+(e.message||'Kesalahan JavaScript')+'. Muat ulang halaman atau kembali ke Beranda.';}});
+window.addEventListener('unhandledrejection',e=>{const box=document.getElementById('login');if(box){box.classList.remove('hidden');box.querySelector('h2').textContent='Koneksi belum berhasil';box.querySelector('p').textContent='Detail: '+(e.reason?.message||String(e.reason)||'Kesalahan koneksi')+'. Periksa koneksi internet lalu muat ulang.';}});
 let sb=null,uid=null;
 const show=(text,error=false)=>{$('msg').innerHTML='';const d=document.createElement('div');d.className='message'+(error?' error':'');d.textContent=text;$('msg').appendChild(d);window.scrollTo({top:0,behavior:'smooth'});};
 const val=(f,n)=>f.elements[n].value.trim();
@@ -80,7 +82,7 @@ async function init(){
  const {data:roles,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',uid);
  if(re)throw re;const admin=(roles||[]).some(x=>!x.branch_id&&['owner','central_admin'].includes(x.role));
  if(!admin){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Halaman ini hanya untuk Owner atau Admin Pusat.';return;}
- $('app').classList.remove('hidden');await load();
+ $('login').classList.add('hidden');$('app').classList.remove('hidden');const tab=location.hash.slice(1);if(tab)activateTab(tab);await load();
  }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
 }
 function activateTab(id){if(!['staff','branch','product'].includes(id))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
