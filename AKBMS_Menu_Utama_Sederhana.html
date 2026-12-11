@@ -36,7 +36,7 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
 </div>
 <div id="app" class="layout hidden">
  <aside class="sidebar">
-  <div class="brand"><div class="logo">AK</div><div><strong>Arjuna Kebab</strong><small>AKBMS</small></div></div>
+  <div class="brand"><div class="logo">AK</div><div><strong id="brandName">Arjuna Kebab</strong><small>AKBMS</small></div></div>
   <nav class="nav">
    <a class="active" href="#beranda">⌂ &nbsp; Beranda</a>
    <a href="AKBMS_Modul_POS_Kasir.html">▣ &nbsp; Kasir</a>
@@ -47,7 +47,7 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   <div class="side-bottom"><button class="logout" id="logoutSide">Keluar</button></div>
  </aside>
  <main id="beranda">
-  <div class="top"><div><div class="eyebrow">ARJUNA KEBAB • AKBMS</div><h1>Beranda</h1><div class="sub" id="dateText">Ringkasan operasional</div></div><div class="user" id="userText">Memuat akun…</div></div>
+  <div class="top"><div><div class="eyebrow" id="brandEyebrow">ARJUNA KEBAB • AKBMS</div><h1>Beranda</h1><div class="sub" id="dateText">Ringkasan operasional</div></div><div class="user" id="userText">Memuat akun…</div></div>
   <section class="welcome"><h2 id="greeting">Selamat datang</h2><p id="roleText">Sistem operasional Arjuna Kebab dalam satu tempat.</p></section>
   <div class="section-head"><h2>Menu utama</h2><span>Pilih pekerjaan</span></div>
   <section class="tiles">
@@ -100,6 +100,8 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
    if(!needed.some(r=>allowed.has(r)))el.classList.add('hidden');
   });
   const {data:profile}=await sb.from('profiles').select('full_name').eq('id',session.user.id).maybeSingle();
+  const {data:identity}=await sb.from('business_settings').select('brand_name,legal_business_name').eq('settings_key','primary').maybeSingle();
+  if(identity?.brand_name){$('brandName').textContent=identity.brand_name;$('brandEyebrow').textContent=identity.brand_name.toUpperCase()+' • AKBMS';document.title='AKBMS — '+identity.brand_name;}
   $('greeting').textContent='Halo, '+(profile?.full_name||session.user.email?.split('@')[0]||'Pengguna');
   $('userText').textContent=session.user.email||'Akun aktif';
   $('roleText').textContent=roles.length?'Akses: '+roles.map(roleLabel).join(', '):'Akun aktif';
