@@ -194,15 +194,6 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     if (error) show('loginMessage','Permintaan reset gagal: '+error.message,'error');
     else show('loginMessage','Jika email terdaftar, instruksi reset password akan dikirim. Periksa inbox dan folder spam.','success');
   });
-  // Tangkap event recovery dari Supabase sebelum pemeriksaan sesi awal.
-  // Supabase mengirim PASSWORD_RECOVERY setelah tautan reset diverifikasi.
-  const authListener = client?.auth.onAuthStateChange((event, session) => {
-    if (event === 'PASSWORD_RECOVERY' && session) {
-      showInvite();
-      clear('inviteMessage');
-    }
-  });
-
   $('logoutBtn').addEventListener('click', async () => {
     if (!client) return;
     const {error}=await client.auth.signOut();
@@ -215,6 +206,16 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     $('projectUrl').value=url;
     $('anonKey').value=key;
     client=loadClient();
+    // Daftarkan listener segera setelah client dibuat agar event recovery
+    // tidak terlewat saat Supabase memproses token dari URL.
+    if (client) {
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY' && session) {
+          showInvite();
+          clear('inviteMessage');
+        }
+      });
+    }
     const hashParams=new URLSearchParams(window.location.hash.replace(/^#/,''));
     const queryParams=new URLSearchParams(window.location.search);
     const authError=hashParams.get('error_description')||queryParams.get('error_description');
