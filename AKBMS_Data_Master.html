@@ -163,13 +163,20 @@ async function openStaffDetail(r){
   });actions.appendChild(pick);
  }
 }
+async function invokeWithFreshSession(functionName,body){
+ const current=await sb.auth.getSession();
+ if(!current.data?.session)throw new Error('Sesi login tidak ditemukan. Silakan login kembali.');
+ const refreshed=await sb.auth.refreshSession();
+ if(refreshed.error||!refreshed.data?.session)throw new Error('Sesi login perlu diperbarui. Silakan keluar dan login kembali.');
+ return await sb.functions.invoke(functionName,{body,headers:{Authorization:'Bearer '+refreshed.data.session.access_token}});
+}
 $('saveStaffAssignment').addEventListener('click',async()=>{
  if(!selectedEmployee)return;const branchId=$('detailBranch').value,role=$('detailRole').value;
  if(!branchId && role==='employee'){show('Untuk Kasir / Karyawan, pilih outlet penempatan terlebih dahulu. Manager dan Admin dapat menggunakan akses global tanpa memilih outlet.',true);return;}
  const btn=$('saveStaffAssignment');btn.disabled=true;
  try{
-  const {data,error}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:selectedEmployee.id,branch_id:branchId||null,role}});
-  if(error||data?.error)throw new Error(data?.error||error?.message||'Gagal menyimpan penugasan.');
+  const {data,error}=await invokeWithFreshSession('akbms-update-employee-assignment',{employee_id:selectedEmployee.id,branch_id:branchId||null,role});
+  if(error||data?.error)throw new Error(data?.error||error?.context?.json?.error||error?.message||'Gagal menyimpan penugasan.');
   show('Peran dan outlet staf berhasil diperbarui.');await load();const fresh=employeeRows.find(x=>x.id===selectedEmployee.id);if(fresh)await openStaffDetail(fresh);
  }catch(e){show('Penugasan gagal disimpan: '+e.message,true);}finally{btn.disabled=false;}
 });
