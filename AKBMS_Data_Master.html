@@ -109,37 +109,74 @@ const show=(text,error=false)=>{$('msg').innerHTML='';const d=document.createEle
 const val=(f,n)=>f.elements[n].value.trim();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(id,rows,title,sub){const box=$(id);box.innerHTML='';if(!rows?.length){box.innerHTML='<div class="muted">Belum ada data untuk ditampilkan.</div>';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<strong>'+esc(title(r))+'</strong><small>'+esc(sub(r))+'</small>';d.appendChild(a);box.appendChild(d);});}
-let employeeView='active';let employeeRows=[];
-function renderEmployees(rows){employeeRows=rows||[];const box=$('staffList');box.innerHTML='';const filtered=(rows||[]).filter(r=>employeeView==='resigned'?r.employment_status==='resigned':r.employment_status!=='resigned');$('activeStaffBtn').classList.toggle('active',employeeView==='active');$('resignedStaffBtn').classList.toggle('active',employeeView==='resigned');if(!filtered.length){box.innerHTML='<div class="muted">'+(employeeView==='resigned'?'Belum ada karyawan resign.':'Belum ada karyawan aktif atau tidak aktif.')+'</div>';return;}filtered.forEach(r=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');const status=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';a.innerHTML='<strong>'+esc(r.full_name)+'</strong><small>'+esc((r.position_name||'Jabatan belum diisi')+' • '+(r.branches?.branch_name||'Belum ditempatkan')+' • '+status+(r.auth_user_id?' • Akun login terhubung':' • Belum terhubung')+(r.resigned_at?' • '+new Date(r.resigned_at).toLocaleDateString('id-ID'):''))+'</small>';d.appendChild(a);if(r.employment_status!=='resigned'){if(!r.auth_user_id&&r.employment_status==='active'){
-const link=document.createElement('button');link.type='button';link.className='secondary';link.textContent='Pilih akun aktif';
-link.addEventListener('click',async()=>{
- link.disabled=true;link.textContent='Memuat akun…';
+let employeeView='active';let employeeRows=[];let branchRows=[];let selectedEmployee=null;let selectedRole='employee';
+function fillBranchSelect(sel,current){sel.innerHTML='<option value="">Pilih outlet</option>'+branchRows.filter(b=>b.is_active).map(b=>'<option value="'+esc(b.id)+'">'+esc(b.branch_code+' — '+b.branch_name)+'</option>').join('');sel.value=current||'';}
+function showStaffPage(page){$('staffListPage').classList.toggle('hidden',page!=='list');$('staffAddPage').classList.toggle('hidden',page!=='add');$('staffDetailPage').classList.toggle('hidden',page!=='detail');$('editEmployeePanel').classList.add('hidden');}
+function renderEmployees(rows){
+ employeeRows=rows||[];const box=$('staffList');box.innerHTML='';
+ const query=($('staffSearch').value||'').trim().toLowerCase();
+ const filtered=employeeRows.filter(r=>(employeeView==='resigned'?r.employment_status==='resigned':r.employment_status!=='resigned')&&(!query||[r.full_name,r.phone,r.email].some(v=>String(v||'').toLowerCase().includes(query))));
+ $('activeStaffBtn').classList.toggle('active',employeeView==='active');$('resignedStaffBtn').classList.toggle('active',employeeView==='resigned');
+ if(!filtered.length){box.innerHTML='<div class="muted">'+(employeeView==='resigned'?'Belum ada staf resign.':'Tidak ada staf yang cocok dengan pencarian.')+'</div>';return;}
+ filtered.forEach(r=>{
+  const d=document.createElement('button');d.type='button';d.className='item';d.style.cssText='width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);display:flex;align-items:center';
+  const status=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
+  d.innerHTML='<span style="display:flex;align-items:center;gap:11px"><span style="width:34px;height:34px;border-radius:50%;background:#e8f2eb;color:#176b43;display:grid;place-items:center;font-weight:800">'+esc((r.full_name||'S').slice(0,1).toUpperCase())+'</span><span><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.position_name||'Staf')+'</small></span></span><span style="display:flex;align-items:center;gap:8px"><small style="color:'+(r.employment_status==='active'?'#176b43':'#68766e')+'">'+status+'</small><span>›</span></span>';
+  d.addEventListener('click',()=>openStaffDetail(r));box.appendChild(d);
+ });
+}
+async function openStaffDetail(r){
+ selectedEmployee=r;showStaffPage('detail');
+ $('detailAvatar').textContent=(r.full_name||'S').slice(0,1).toUpperCase();$('detailName').textContent=r.full_name||'Staf';
+ $('detailStatus').textContent=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
+ $('detailPhone').textContent=r.phone||'—';$('detailEmail').textContent=r.email||'—';
+ $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
+ fillBranchSelect($('detailBranch'),r.branch_id);
+ $('detailRole').value='employee';
+ if(r.auth_user_id){
+  const {data:m}=await sb.from('branch_memberships').select('role').eq('user_id',r.auth_user_id).eq('branch_id',r.branch_id).maybeSingle();
+  if(m?.role==='branch_manager')$('detailRole').value='branch_manager';
+ }
+ const actions=$('accountActions');actions.innerHTML='';
+ if(!r.auth_user_id&&r.employment_status==='active'){
+  const pick=document.createElement('button');pick.type='button';pick.className='secondary';pick.textContent='Pilih Akun AKBMS Aktif';
+  pick.addEventListener('click',async()=>{
+   pick.disabled=true;pick.textContent='Memuat akun…';
+   try{
+    const {data,error}=await sb.functions.invoke('akbms-list-available-accounts',{body:{}});
+    if(error||data?.error)throw new Error(data?.error||error?.message||'Daftar akun gagal dimuat.');
+    const users=data?.users||[];if(!users.length)throw new Error('Belum ada akun aktif yang siap dihubungkan.');
+    const sel=document.createElement('select');sel.innerHTML='<option value="">Pilih akun AKBMS</option>'+users.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.email)+'</option>').join('');
+    const connect=document.createElement('button');connect.type='button';connect.textContent='Hubungkan akun';connect.disabled=true;sel.addEventListener('change',()=>connect.disabled=!sel.value);
+    connect.addEventListener('click',async()=>{
+     connect.disabled=true;connect.textContent='Menghubungkan…';
+     const branchId=$('detailBranch').value;if(!branchId){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
+     const {error:saveBranchError}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:r.id,branch_id:branchId,role:$('detailRole').value}});
+     if(saveBranchError){show('Gagal menyimpan penempatan: '+saveBranchError.message,true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
+     const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:sel.value,role:$('detailRole').value}});
+     if(linkError||linked?.error){show('Gagal menghubungkan akun: '+(linked?.error||linkError?.message||'Kesalahan tidak diketahui'),true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
+     show('Akun AKBMS berhasil dihubungkan.');await load();const fresh=employeeRows.find(x=>x.id===r.id);if(fresh)await openStaffDetail(fresh);
+    });
+    actions.append(sel,connect);pick.remove();
+   }catch(e){show('Tidak dapat memuat akun: '+e.message,true);pick.disabled=false;pick.textContent='Pilih Akun AKBMS Aktif';}
+  });actions.appendChild(pick);
+ }
+}
+$('saveStaffAssignment').addEventListener('click',async()=>{
+ if(!selectedEmployee)return;const branchId=$('detailBranch').value,role=$('detailRole').value;
+ if(!branchId){show('Pilih outlet penempatan terlebih dahulu.',true);return;}
+ const btn=$('saveStaffAssignment');btn.disabled=true;
  try{
-  const {data,error}=await sb.functions.invoke('akbms-list-available-accounts',{body:{}});
-  if(error||data?.error)throw new Error(data?.error||error?.message||'Daftar akun gagal dimuat.');
-  const users=data?.users||[];
-  if(!users.length){show('Belum ada akun aktif yang siap dihubungkan. Pastikan karyawan sudah menyelesaikan undangan dan memverifikasi email.',true);return;}
-  const panel=document.createElement('div');panel.style.cssText='display:grid;gap:7px;min-width:210px;margin-top:8px';
-  const account=document.createElement('select');account.setAttribute('aria-label','Pilih akun aktif');
-  const first=document.createElement('option');first.value='';first.textContent='— Pilih akun aktif —';account.appendChild(first);
-  users.forEach(u=>{const o=document.createElement('option');o.value=u.user_id;o.textContent=u.email;account.appendChild(o);});
-  const roleSelect=document.createElement('select');roleSelect.setAttribute('aria-label','Pilih peran');
-  [['employee','Karyawan'],['branch_manager','Manajer Cabang']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;roleSelect.appendChild(o);});
-  const confirmBtn=document.createElement('button');confirmBtn.type='button';confirmBtn.textContent='Hubungkan akun';confirmBtn.disabled=true;
-  account.addEventListener('change',()=>{confirmBtn.disabled=!account.value;});
-  confirmBtn.addEventListener('click',async()=>{
-   if(!account.value)return;confirmBtn.disabled=true;confirmBtn.textContent='Menghubungkan…';
-   const selected=users.find(u=>u.user_id===account.value);
-   const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:account.value,role:roleSelect.value}});
-   if(linkError||linked?.error){show('Gagal menghubungkan akun: '+(linked?.error||linkError?.message||'Kesalahan tidak diketahui'),true);confirmBtn.disabled=false;confirmBtn.textContent='Hubungkan akun';return;}
-   show('Akun '+(selected?.email||'terpilih')+' berhasil dihubungkan sebagai '+(roleSelect.value==='branch_manager'?'Manajer Cabang':'Karyawan')+'.');await load();
-  });
-  panel.append(account,roleSelect,confirmBtn);d.appendChild(panel);
- }catch(e){show('Tidak dapat memuat akun aktif: '+e.message,true);}
- finally{link.disabled=false;link.textContent='Pilih akun aktif';}
+  const {data,error}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:selectedEmployee.id,branch_id:branchId,role}});
+  if(error||data?.error)throw new Error(data?.error||error?.message||'Gagal menyimpan penugasan.');
+  show('Peran dan outlet staf berhasil diperbarui.');await load();const fresh=employeeRows.find(x=>x.id===selectedEmployee.id);if(fresh)await openStaffDetail(fresh);
+ }catch(e){show('Penugasan gagal disimpan: '+e.message,true);}finally{btn.disabled=false;}
 });
-d.appendChild(link);
-}const edit=document.createElement('button');edit.type='button';edit.className='secondary';edit.textContent='Edit';edit.addEventListener('click',()=>openEmployeeEdit(r));d.appendChild(edit);const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Arsipkan / Resign';b.addEventListener('click',async()=>{if(!confirm('Arsipkan '+r.full_name+' sebagai karyawan resign? Riwayat tetap disimpan. Jika akun login sudah terhubung, akun tersebut akan dinonaktifkan.'))return;const note=prompt('Catatan resign (opsional):');if(note===null)return;b.disabled=true;const {data,error}=await sb.functions.invoke('akbms-archive-employee',{body:{employee_id:r.id,note}});if(error||data?.error){show('Gagal mengarsipkan karyawan: '+(data?.error||error?.message||'Kesalahan tidak diketahui'),true);b.disabled=false;return;}show('Karyawan diarsipkan. '+(data.login_disabled?'Akun login juga dinonaktifkan.':'Belum ada akun login yang terhubung.'));employeeView='resigned';await load();});d.appendChild(b);}box.appendChild(d);});}
+$('editStaffDetail').addEventListener('click',()=>{if(selectedEmployee)openEmployeeEdit(selectedEmployee);});
+$('addStaffBtn').addEventListener('click',()=>{ $('staffForm').reset();showStaffPage('add');});
+$('backToStaffList').addEventListener('click',()=>showStaffPage('list'));
+$('backFromStaffDetail').addEventListener('click',()=>showStaffPage('list'));
+$('staffSearch').addEventListener('input',()=>renderEmployees(employeeRows));
 function openEmployeeEdit(r){const panel=$('editEmployeePanel'),f=$('editEmployeeForm');f.elements.id.value=r.id;for(const n of ['full_name','phone','email','position_name','employment_status','notes'])f.elements[n].value=r[n]??'';const sel=f.elements.branch_id;sel.innerHTML='<option value="">Belum ditentukan</option>'+[...document.querySelectorAll('#staffBranch option')].filter(o=>o.value).map(o=>'<option value="'+esc(o.value)+'">'+esc(o.textContent)+'</option>').join('');sel.value=r.branch_id||'';panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});}
 $('cancelEditEmployee').addEventListener('click',()=>{$('editEmployeePanel').classList.add('hidden');});
 $('editEmployeeForm').addEventListener('submit',async ev=>{ev.preventDefault();const f=ev.currentTarget,btn=f.querySelector('button[type=submit]');btn.disabled=true;try{const id=val(f,'id');const payload={full_name:val(f,'full_name'),phone:val(f,'phone')||null,email:val(f,'email')||null,position_name:val(f,'position_name')||null,branch_id:val(f,'branch_id')||null,employment_status:val(f,'employment_status'),notes:val(f,'notes')||null,updated_at:new Date().toISOString()};const {error}=await sb.from('employee_records').update(payload).eq('id',id);if(error)throw error;$('editEmployeePanel').classList.add('hidden');show('Data karyawan berhasil diperbarui.');await load();}catch(e){show('Gagal memperbarui karyawan: '+e.message,true);}finally{btn.disabled=false;}});
@@ -152,7 +189,7 @@ async function load(){
   sb.from('products').select('sku,product_name,unit,sale_price,is_active').order('product_name').limit(15)
  ]);
  if(b.error)show('Gagal memuat daftar outlet: '+b.error.message,true);
- else {const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif'));}
+ else {branchRows=b.data||[];const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif'));}
  if(e.error)show('Gagal memuat daftar karyawan: '+e.error.message,true);
  else renderEmployees(e.data);
  if(p.error)show('Gagal memuat daftar produk: '+p.error.message,true);
