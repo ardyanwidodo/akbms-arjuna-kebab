@@ -91,7 +91,7 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   localStorage.setItem('akbms_supabase_url',url);localStorage.setItem('akbms_supabase_anon_key',key);
   try{return window.supabase.createClient(url,key)}catch(e){return null}
  };
- const roleLabel=r=>({owner:'Owner',admin_pusat:'Admin',manajer_cabang:'Manager',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
+ const roleLabel=(r,branchId)=>r==='branch_manager'?(branchId===null?'Manager Global':'Manager Cabang'):({owner:'Owner',central_admin:'Admin',admin_pusat:'Admin',manajer_cabang:'Manager Cabang',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
  async function init(){
   const sb=client();
   if(!sb){$('loginRequired').classList.remove('hidden');return}
@@ -111,7 +111,7 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   if(identity?.brand_name){$('brandName').textContent=identity.brand_name;$('brandEyebrow').textContent=identity.brand_name.toUpperCase();document.title='AKBMS — '+identity.brand_name;}
   $('greeting').textContent='Halo, '+(profile?.full_name||session.user.email?.split('@')[0]||'Pengguna');
   $('userText').textContent=session.user.email||'Akun aktif';
-  $('roleText').textContent=roles.length?'Akses: '+roles.map(roleLabel).join(', '):'Akun aktif';
+  $('roleText').textContent=members?.length?'Akses: '+[...new Set(members.map(m=>roleLabel(m.role,m.branch_id)))].join(', '):'Akun aktif';
   $('dateText').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
   $('app').classList.remove('hidden');
   const logout=async()=>{await sb.auth.signOut();location.reload()};
