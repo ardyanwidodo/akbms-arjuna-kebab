@@ -39,10 +39,10 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   <div class="brand"><div class="logo">AK</div><div><strong>Arjuna Kebab</strong><small>AKBMS</small></div></div>
   <nav class="nav">
    <a class="active" href="#beranda">⌂ &nbsp; Beranda</a>
-   <a href="AKBMS_Modul_POS_Kasir_Urutan_Menu_Pembayaran_Bawah.html">▣ &nbsp; Kasir</a>
-   <a href="AKBMS_Modul_Gudang_Distribusi.html">▤ &nbsp; Stok & Gudang</a>
+   <a href="AKBMS_Modul_POS_Kasir.html">▣ &nbsp; Kasir</a>
+   <a href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html">▤ &nbsp; Stok & Gudang</a>
    <a href="AKBMS_Modul_Manajemen_Karyawan.html">♙ &nbsp; Karyawan</a>
-   <a href="AKBMS_Modul_Kas_Serah_Terima_PERBAIKAN.html">◫ &nbsp; Kas & Pengeluaran</a>
+   <a href="AKBMS_Modul_Kas_Serah_Terima.html">◫ &nbsp; Kas & Pengeluaran</a>
    <a href="AKBMS_Modul_Laporan_Laba_Bersih.html">▥ &nbsp; Laporan</a>
    <a href="AKBMS_Modul_Manajemen_Cabang.html">⌖ &nbsp; Cabang</a>
   </nav>
@@ -53,29 +53,29 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   <section class="welcome"><h2 id="greeting">Selamat datang</h2><p id="roleText">Sistem operasional Arjuna Kebab dalam satu tempat.</p></section>
   <div class="section-head"><h2>Menu utama</h2><span>Pilih pekerjaan</span></div>
   <section class="tiles">
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir_Urutan_Menu_Pembayaran_Bawah.html"><div class="ico">▣</div><strong>Kasir / Penjualan</strong><small>Catat transaksi, topping, dan pembayaran.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi.html"><div class="ico">▤</div><strong>Stok & Gudang</strong><small>Persediaan gudang, pengiriman, dan stok outlet.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_GPS_PERBAIKAN.html"><div class="ico">◷</div><strong>Absensi</strong><small>Check-in dan check-out karyawan.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Manajemen_Karyawan.html"><div class="ico">♙</div><strong>Tambah Karyawan</strong><small>Daftarkan karyawan baru dan atur penugasannya.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Kas_Serah_Terima_PERBAIKAN.html"><div class="ico">◫</div><strong>Kas & Pengeluaran</strong><small>Kas outlet, serah-terima, dan biaya.</small></a>
+   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir.html"><div class="ico">▣</div><strong>Kasir / Penjualan</strong><small>Catat transaksi, topping, dan pembayaran.</small></a>
+   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html"><div class="ico">▤</div><strong>Stok & Gudang</strong><small>Persediaan gudang, pengiriman, dan stok outlet.</small></a>
+   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_GEOFENCE.html"><div class="ico">◷</div><strong>Absensi</strong><small>Check-in dan check-out karyawan.</small></a>
+   <div class="tile" data-roles="owner,admin_pusat" aria-disabled="true"><div class="ico">♙</div><strong>Tambah Karyawan</strong><small>Modul pendaftaran sedang disiapkan; tautan akan diaktifkan setelah skema akun dan penugasan diverifikasi.</small></div>
+   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Kas_Serah_Terima.html"><div class="ico">◫</div><strong>Kas & Pengeluaran</strong><small>Kas outlet, serah-terima, dan biaya.</small></a>
    <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Laporan_Laba_Bersih.html"><div class="ico">▥</div><strong>Laporan Keuangan</strong><small>Omzet, HPP, laba kotor, dan laba bersih.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Modul_Manajemen_Cabang.html"><div class="ico">⌖</div><strong>Tambah Outlet</strong><small>Daftarkan outlet atau gerobak baru.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Modul_Produk_Persediaan.html"><div class="ico">◇</div><strong>Tambah Menu / Produk</strong><small>Daftarkan menu, bahan, SKU, dan harga.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Modul_Jadwal_Shift.html"><div class="ico">▦</div><strong>Jadwal & Shift</strong><small>Atur jadwal kerja per cabang.</small></a>
+   <div class="tile" data-roles="owner,admin_pusat" aria-disabled="true"><div class="ico">⌖</div><strong>Tambah Outlet</strong><small>Modul pendaftaran outlet sedang disiapkan setelah struktur cabang diverifikasi.</small></div>
+   <div class="tile" data-roles="owner,admin_pusat" aria-disabled="true"><div class="ico">◇</div><strong>Tambah Menu / Produk</strong><small>Modul master menu sedang disiapkan agar SKU, harga, dan resep tidak salah tersambung.</small></div>
+   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Absensi_GEOFENCE.html"><div class="ico">◷</div><strong>Absensi</strong><small>Check-in dan check-out dengan lokasi.</small></a>
   </section>
   <div class="section-head"><h2>Tambah data</h2><span>Akses khusus Owner / Admin Pusat</span></div>
   <section class="quick">
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Modul_Manajemen_Karyawan.html"><strong>＋ Tambah karyawan</strong><small>Buka formulir pendaftaran karyawan.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Modul_Manajemen_Cabang.html"><strong>＋ Tambah outlet</strong><small>Buka formulir outlet atau gerobak baru.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Modul_Produk_Persediaan.html"><strong>＋ Tambah menu / produk</strong><small>Buka formulir master menu dan produk.</small></a>
+   <div class="tile" data-roles="owner,admin_pusat" aria-disabled="true"><strong>＋ Tambah karyawan</strong><small>Segera tersedia setelah pemeriksaan skema akun dan hak akses.</small></div>
+   <div class="tile" data-roles="owner,admin_pusat" aria-disabled="true"><strong>＋ Tambah outlet</strong><small>Segera tersedia setelah struktur cabang diverifikasi.</small></div>
+   <div class="tile" data-roles="owner,admin_pusat" aria-disabled="true"><strong>＋ Tambah menu / produk</strong><small>Segera tersedia setelah SKU dan relasi resep diverifikasi.</small></div>
    <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Laporan_Laba_Bersih.html"><strong>▤ Lihat laporan</strong><small>Buka ringkasan keuangan.</small></a>
   </section>
   <div class="note">Tampilan menu utama ini menyatukan akses ke modul yang sudah ada. Database, transaksi, stok, dan perhitungan HPP tidak diubah oleh pembaruan tampilan ini.</div>
  </main>
  <nav class="mobilebar">
   <a class="active" href="#beranda"><span>⌂</span>Beranda</a>
-  <a data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir_Urutan_Menu_Pembayaran_Bawah.html"><span>▣</span>Kasir</a>
-  <a data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi.html"><span>▤</span>Stok</a>
+  <a data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir.html"><span>▣</span>Kasir</a>
+  <a data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html"><span>▤</span>Stok</a>
   <a href="#" id="logoutMobile"><span>⇥</span>Keluar</a>
  </nav>
 </div>
