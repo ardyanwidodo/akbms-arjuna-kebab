@@ -136,7 +136,7 @@ async function openStaffDetail(r){
  if(r.auth_user_id){
   const {data:allMemberships}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',r.auth_user_id);
   const m=(allMemberships||[]).find(x=>x.role==='central_admin'&&!x.branch_id)||(allMemberships||[]).find(x=>x.branch_id===r.branch_id);
-  if(m?.role==='branch_manager')$('detailRole').value='branch_manager';if(m?.role==='central_admin')$('detailRole').value='central_admin';
+  if(m?.role==='branch_manager')$('detailRole').value='branch_manager';if(m?.role==='central_admin')$('detailRole').value='central_admin';$('detailBranch').options[0].textContent=$('detailRole').value==='central_admin'?'Semua outlet (Admin global)':$('detailRole').value==='branch_manager'&&!r.branch_id?'Semua outlet (Manager global)':'Pilih outlet';
  }
  const actions=$('accountActions');actions.innerHTML='';const ktpBox=$('ktpActions');ktpBox.innerHTML='';if(isOwner){const {data:doc}=await sb.from('employee_private_documents').select('storage_path').eq('employee_id',r.id).eq('document_type','ktp').maybeSingle();if(doc?.storage_path){const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='Lihat KTP (akses Owner)';view.addEventListener('click',async()=>{const {data,error}=await sb.storage.from('employee-ktp').createSignedUrl(doc.storage_path,60);if(error){show('Tidak dapat membuka KTP: '+error.message,true);return;}window.open(data.signedUrl,'_blank','noopener');});ktpBox.appendChild(view);}else ktpBox.textContent='Dokumen KTP belum tersedia.';}
  if(!r.auth_user_id&&r.employment_status==='active'){
