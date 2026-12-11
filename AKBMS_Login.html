@@ -42,6 +42,16 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     <div id="loginMessage" class="notice" role="status"></div>
   </section>
 
+  <section id="inviteView" class="hidden">
+    <h2 style="font-size:18px;margin:0 0 5px">Aktivasi akun karyawan</h2>
+    <p class="muted">Undangan berhasil diverifikasi. Buat password untuk akun AKBMS Anda.</p>
+    <form id="inviteForm">
+      <div class="field"><label for="newPassword">Password baru</label><input id="newPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Minimal 8 karakter"></div>
+      <div class="field"><label for="confirmPassword">Ulangi password baru</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="Ulangi password"></div>
+      <button class="primary" id="inviteBtn" type="submit">Aktifkan akun</button>
+    </form>
+    <div id="inviteMessage" class="notice" role="status"></div>
+  </section>
   <section id="homeView" class="hidden">
     <h2 style="font-size:18px;margin:0 0 5px">Login berhasil</h2>
     <p class="muted">Akun Anda telah terautentikasi. Ringkasan hak akses:</p>
@@ -82,6 +92,13 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     branch_manager:'MANAJER CABANG', employee:'KARYAWAN'
   }[role] || role || 'BELUM ADA PERAN');
   const loadBrand = async () => {if(!client)return;const {data}=await client.from('business_settings').select('brand_name').eq('settings_key','primary').maybeSingle();if(data?.brand_name){$('loginBrand').textContent=data.brand_name;document.title='AKBMS — '+data.brand_name;}};
+  const showInvite = () => {
+    $('loginView').classList.add('hidden');
+    $('homeView').classList.add('hidden');
+    $('inviteView').classList.remove('hidden');
+    $('configDetails').classList.add('hidden');
+    document.title='Aktivasi akun — AKBMS';
+  };
   const renderUser = async session => {
     if (!session) {
       $('loginView').classList.remove('hidden');
@@ -114,6 +131,30 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     if (profileError) show('homeMessage','Login berhasil. Profil belum ditemukan atau belum dapat dibaca.','error');
     else show('homeMessage','Koneksi Supabase aktif. Ini masih layar awal; modul operasional akan ditambahkan setelah pengujian akses.','success');
   };
+  $('inviteForm').addEventListener('submit', async e => {
+    e.preventDefault(); clear('inviteMessage');
+    if (!client) client=loadClient();
+    if (!client) { show('inviteMessage','Koneksi AKBMS belum tersedia di browser ini. Buka halaman login di perangkat yang sama dengan konfigurasi Supabase.','error'); return; }
+    const password=$('newPassword').value, confirm=$('confirmPassword').value;
+    if(password.length<8){show('inviteMessage','Password minimal 8 karakter.','error');return;}
+    if(password!==confirm){show('inviteMessage','Konfirmasi password tidak sama.','error');return;}
+    const btn=$('inviteBtn');btn.disabled=true;btn.textContent='Mengaktifkan…';
+    try{
+      const result=await client.auth.getSession();
+      if(result.error||!result.data.session)throw new Error('Sesi undangan tidak ditemukan atau sudah kedaluwarsa. Minta Owner mengirim undangan baru.');
+      const userResult=await client.auth.updateUser({password});
+      if(userResult.error)throw userResult.error;
+      const email=result.data.session.user.email||'';
+      await client.auth.signOut();
+      $('inviteForm').reset();
+      $('inviteView').classList.add('hidden');
+      $('loginView').classList.remove('hidden');
+      $('email').value=email;
+      show('loginMessage','Password berhasil dibuat. Akun Anda aktif. Silakan login menggunakan email dan password baru.','success');
+      history.replaceState(null,document.title,window.location.pathname);
+    }catch(err){show('inviteMessage','Aktivasi gagal: '+(err.message||String(err)),'error');}
+    finally{btn.disabled=false;btn.textContent='Aktifkan akun';}
+  });
   $('saveConfig').addEventListener('click', async () => {
     const url=$('projectUrl').value.trim().replace(/\/+$/,'');
     const key=$('anonKey').value.trim();
@@ -162,9 +203,18 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     $('projectUrl').value=url;
     $('anonKey').value=key;
     client=loadClient();
+    const hashParams=new URLSearchParams(window.location.hash.replace(/^#/,''));
+    const queryParams=new URLSearchParams(window.location.search);
+    const authError=hashParams.get('error_description')||queryParams.get('error_description');
+    const inviteFlow=hashParams.get('type')==='invite'||queryParams.get('type')==='invite';
+    if(authError)show('loginMessage','Tautan autentikasi gagal: '+authError,'error');
     if (client) {
-      const {data:{session}}=await client.auth.getSession();
-      await renderUser(session);
+      const result=await client.auth.getSession();
+      const session=result.data.session;
+      await loadBrand();
+      if(inviteFlow && session){showInvite();}
+      else if(inviteFlow && !session){show('loginMessage','Tautan undangan tidak valid atau sudah kedaluwarsa. Minta Owner mengirim undangan baru.','error');}
+      else if(session){await renderUser(session);}
     }
   });
 })();
