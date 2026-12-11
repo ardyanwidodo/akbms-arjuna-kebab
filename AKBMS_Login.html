@@ -27,7 +27,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
 <main class="panel">
   <div class="brand">
     <div class="mark">AK</div>
-    <div><h1>Arjuna Kebab</h1><div class="muted">Business Management System</div></div>
+    <div><h1 id="loginBrand">Arjuna Kebab</h1><div class="muted">Business Management System</div></div>
   </div>
 
   <section id="loginView">
@@ -81,6 +81,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     owner:'OWNER', central_admin:'ADMIN PUSAT',
     branch_manager:'MANAJER CABANG', employee:'KARYAWAN'
   }[role] || role || 'BELUM ADA PERAN');
+  const loadBrand = async () => {if(!client)return;const {data}=await client.from('business_settings').select('brand_name').eq('settings_key','primary').maybeSingle();if(data?.brand_name){$('loginBrand').textContent=data.brand_name;document.title='AKBMS — '+data.brand_name;}};
   const renderUser = async session => {
     if (!session) {
       $('loginView').classList.remove('hidden');
