@@ -80,8 +80,8 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
 (()=>{
  const $=id=>document.getElementById(id);
  const client=()=>{
-  const url=localStorage.getItem('akbms_supabase_url'),key=localStorage.getItem('akbms_supabase_anon_key');
-  if(!url||!key)return null;
+  const url='https://iaohvzmjlxdwtclqupkf.supabase.co',key='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';
+  localStorage.setItem('akbms_supabase_url',url);localStorage.setItem('akbms_supabase_anon_key',key);
   try{return window.supabase.createClient(url,key)}catch(e){return null}
  };
  const roleLabel=r=>({owner:'Owner',admin_pusat:'Admin Pusat',manajer_cabang:'Manajer Cabang',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
