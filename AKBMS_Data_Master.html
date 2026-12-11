@@ -53,7 +53,7 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
   <div class="field"><label>Email</label><div id="detailEmail">—</div></div>
  </div><div class="actions" id="accountActions"></div></div>
  <div class="panel"><h2>Peran yang Diberikan</h2>
-  <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Staf</option><option value="branch_manager">Manajer Cabang</option></select></div>
+  <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Kasir / Karyawan</option><option value="branch_manager">Manager</option><option value="central_admin">Admin Pusat</option></select></div>
   <div class="field" style="margin-top:12px"><label>Outlet penempatan</label><select id="detailBranch"><option value="">Pilih outlet</option></select></div>
   <div class="actions"><button type="button" id="saveStaffAssignment">Simpan Penugasan</button></div>
  </div>
@@ -131,11 +131,12 @@ async function openStaffDetail(r){
  $('detailStatus').textContent=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
  $('detailPhone').textContent=r.phone||'—';$('detailEmail').textContent=r.email||'—';
  $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
- fillBranchSelect($('detailBranch'),r.branch_id);
+ fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Tidak ada outlet (Admin global)</option>');
  $('detailRole').value='employee';
  if(r.auth_user_id){
-  const {data:m}=await sb.from('branch_memberships').select('role').eq('user_id',r.auth_user_id).eq('branch_id',r.branch_id).maybeSingle();
-  if(m?.role==='branch_manager')$('detailRole').value='branch_manager';
+  const {data:allMemberships}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',r.auth_user_id);
+  const m=(allMemberships||[]).find(x=>x.role==='central_admin'&&!x.branch_id)||(allMemberships||[]).find(x=>x.branch_id===r.branch_id);
+  if(m?.role==='branch_manager')$('detailRole').value='branch_manager';if(m?.role==='central_admin')$('detailRole').value='central_admin';
  }
  const actions=$('accountActions');actions.innerHTML='';
  if(!r.auth_user_id&&r.employment_status==='active'){
@@ -150,7 +151,7 @@ async function openStaffDetail(r){
     const connect=document.createElement('button');connect.type='button';connect.textContent='Hubungkan akun';connect.disabled=true;sel.addEventListener('change',()=>connect.disabled=!sel.value);
     connect.addEventListener('click',async()=>{
      connect.disabled=true;connect.textContent='Menghubungkan…';
-     const branchId=$('detailBranch').value;if(!branchId){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
+     const branchId=$('detailBranch').value||null;if(!branchId&&$('detailRole').value!=='central_admin'){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      const {error:saveBranchError}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:r.id,branch_id:branchId,role:$('detailRole').value}});
      if(saveBranchError){show('Gagal menyimpan penempatan: '+saveBranchError.message,true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:sel.value,role:$('detailRole').value}});
@@ -167,7 +168,7 @@ $('saveStaffAssignment').addEventListener('click',async()=>{
  if(!branchId){show('Pilih outlet penempatan terlebih dahulu.',true);return;}
  const btn=$('saveStaffAssignment');btn.disabled=true;
  try{
-  const {data,error}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:selectedEmployee.id,branch_id:branchId,role}});
+  const {data,error}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:selectedEmployee.id,branch_id:branchId||null,role}});
   if(error||data?.error)throw new Error(data?.error||error?.message||'Gagal menyimpan penugasan.');
   show('Peran dan outlet staf berhasil diperbarui.');await load();const fresh=employeeRows.find(x=>x.id===selectedEmployee.id);if(fresh)await openStaffDetail(fresh);
  }catch(e){show('Penugasan gagal disimpan: '+e.message,true);}finally{btn.disabled=false;}
