@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AKBMS • Laporan & Analitik</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#202521;--card:#101211;--line:#343936;--text:#f3f5f3;--muted:#a9b0ac;--green:#176c50;--pale:#bfe8d4;--red:#49251f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:980px;margin:auto;padding:18px 14px 42px}.hero,.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;margin-bottom:16px}.hero h1{font-size:25px;margin:0 0 6px}.hero p,.muted,.hint{color:var(--muted);line-height:1.55}.card h2{font-size:20px;margin:0 0 16px}label{display:block;color:var(--muted);font-weight:600;margin:12px 0 7px}input,select,button{font:inherit;border-radius:14px;border:1px solid var(--line);padding:13px;background:#191d1a;color:var(--text);width:100%;min-height:48px}button{background:var(--green);border:0;font-weight:700;margin-top:14px;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.kpi{border:1px solid var(--line);border-radius:16px;padding:14px}.kpi small{color:var(--muted);display:block}.kpi strong{display:block;color:var(--pale);font-size:21px;margin-top:6px;overflow-wrap:anywhere}.rejectBtn{background:#7b3028;margin-top:6px}.msg{padding:12px;border-radius:12px;background:#1b2921;color:var(--pale);margin:12px 0}.err{background:#351f1b;color:#ffb7a8}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.right{text-align:right}.empty{color:var(--muted);padding:12px 0}@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.hero,.card{padding:16px}}
+</style></head>
+<body><main>
+<section class="hero"><h1>Laporan & Analitik AKBMS</h1><p>Pantau penjualan lama dan transaksi POS dalam satu laporan, termasuk omzet, HPP, laba kotor, biaya, dan laba bersih.</p></section>
+<section id="login" class="card" hidden><h2>Masuk ke AKBMS</h2><form id="loginForm"><label>Email</label><input id="email" type="email" required><label>Password</label><input id="password" type="password" required><button>Masuk</button></form><p id="loginMsg" class="hint"></p></section>
+<section id="app" hidden>
+<div id="message"></div>
+<section class="card"><h2>Filter laporan</h2><div class="grid"><div><label>Dari tanggal</label><input id="fromDate" type="date"></div><div><label>Sampai tanggal</label><input id="toDate" type="date"></div></div><label>Outlet</label><select id="branch"><option value="all">Semua outlet yang dapat diakses</option></select><button id="apply">Tampilkan laporan</button></section>
+<section class="card"><h2>Ringkasan keuangan</h2><div class="kpis"><div class="kpi"><small>Total omzet</small><strong id="revenue">Rp0</strong></div><div class="kpi"><small>Total HPP</small><strong id="cogs">Rp0</strong></div><div class="kpi"><small>Laba kotor</small><strong id="profit">Rp0</strong></div><div class="kpi"><small>Total biaya</small><strong id="expenses">Rp0</strong></div><div class="kpi"><small>Laba bersih</small><strong id="netProfit">Rp0</strong></div><div class="kpi"><small>Produk terjual</small><strong id="quantity">0</strong></div><div class="kpi"><small>Laporan masuk</small><strong id="reports">0</strong></div></div><p class="hint" id="period"></p><p class="hint">Laba bersih operasional = omzet dikurangi HPP dan biaya yang dicatat pada periode terpilih. Biaya pusat ikut dihitung hanya saat memilih semua outlet.</p></section>
+<section class="card"><h2>Omzet, HPP, biaya & laba bersih per outlet</h2><div id="byBranch" class="scroll"></div></section>
+<section class="card"><h2>Rincian omzet berdasarkan sumber penjualan</h2><div id="bySource" class="scroll"></div></section>
+<section class="card"><h2>Rekap metode pembayaran</h2><div id="byPayment" class="scroll"></div></section>
+<section class="card"><h2>HPP & laba kotor per menu</h2><div id="byProduct" class="scroll"></div></section>
+<section class="card"><h2>Penjualan topping POS</h2><p class="hint">Rincian +Beef dan +Keju dipisahkan dari menu utama. Omzet dan HPP topping sudah termasuk dalam total transaksi POS; tabel ini hanya rincian dan tidak menambah total dua kali.</p><div id="byAddon" class="scroll"></div></section>
+<section class="card"><h2>Catat biaya</h2>
+<p class="hint">Masukkan biaya pada tanggal terjadinya. Gaji dan sewa dicatat manual sesuai periode pembayaran agar tidak dihitung otomatis berulang. Biaya pusat hanya tersedia untuk Owner/Admin Pusat.</p>
+<form id="expenseForm">
+<label>Tanggal biaya</label><input id="expenseDate" type="date" required>
+<label>Jenis biaya</label><select id="expenseCategory" required><option value="Operasional">Operasional</option><option value="Gaji">Gaji</option><option value="Sewa">Sewa</option><option value="Lainnya">Lainnya</option></select>
+<label>Outlet / lokasi biaya</label><select id="expenseBranch" required></select>
+<label>Keterangan</label><input id="expenseDescription" maxlength="180" placeholder="Contoh: gaji karyawan Desember / sewa gerobak" required>
+<label>Jumlah (Rp)</label><input id="expenseAmount" type="number" min="1" step="1" inputmode="numeric" placeholder="Contoh: 1500000" required>
+<label>Metode pembayaran (opsional)</label><select id="expenseMethod"><option value="">Pilih metode</option><option>Tunai</option><option>Transfer bank</option><option>E-wallet</option><option>Lainnya</option></select>
+<label>Catatan / nomor bukti (opsional)</label><input id="expenseNotes" maxlength="250" placeholder="Nomor kuitansi atau catatan">
+<button type="submit">Simpan biaya</button><p id="expenseMsg" class="hint"></p>
+</form></section>
+<section class="card"><h2>Pengeluaran menunggu persetujuan</h2><p class="hint">Pengeluaran karyawan harus disetujui pengelola sebelum mengurangi laba bersih.</p><div id="pendingExpenses" class="scroll"></div></section><section class="card"><h2>Rincian biaya periode ini</h2><div id="expenseList" class="scroll"></div></section>
+<section class="card"><h2>Riwayat laporan</h2><div id="history" class="scroll"></div></section><p class="hint">Catatan: laporan menggabungkan penjualan lama dan POS. Penjualan lama yang HPP-nya belum memiliki snapshot dapat berupa estimasi.</p>
+</section></main>
+<script>
+const $=id=>document.getElementById(id);let sb,user,branches=[],memberships=[],isGlobalAdmin=false,canApprove=false;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>'Rp'+Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:0});
+const qty=v=>Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:3});
+function message(t,e=false){$('message').innerHTML=t?`<div class="msg ${e?'err':''}">${esc(t)}</div>`:''}
+function client(){let u=localStorage.getItem('akbms_supabase_url'),k=localStorage.getItem('akbms_supabase_anon_key');return u&&k?window.supabase.createClient(u,k):null}
+function table(rows,headers){if(!rows.length)return '<p class="empty">Belum ada data pada periode ini.</p>';return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`}
+function monthStart(){let d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toLocaleDateString('en-CA')}
+async function loadIdentity(session){
+ user=session.user;
+ const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',user.id);
+ if(me)throw me;memberships=m||[];isGlobalAdmin=memberships.some(r=>['owner','central_admin'].includes(r.role));canApprove=memberships.some(r=>['owner','central_admin','branch_manager','manager'].includes(r.role));
+ const {data:b,error:be}=await sb.from('branches').select('id,branch_name,branch_code,is_active').eq('is_active',true).order('branch_name');
+ if(be)throw be;branches=(b||[]).filter(x=>memberships.some(r=>['owner','central_admin'].includes(r.role)||r.branch_id===x.id));
+ if(!branches.length)throw Error('Akun ini belum memiliki akses ke outlet aktif.');
+ $('branch').innerHTML='<option value="all">Semua outlet yang dapat diakses</option>'+branches.map(x=>`<option value="${x.id}">${esc(x.branch_name)} (${esc(x.branch_code)})</option>`).join('');$('expenseBranch').innerHTML=(isGlobalAdmin?'<option value="">Biaya pusat</option>':'')+branches.map(x=>`<option value="${x.id}">${esc(x.branch_name)} (${esc(x.branch_code)})</option>`).join('');
+ $('login').hidden=true;$('app').hidden=false;
+}
+async function loadReport(){
+ message('');
+ const from=$('fromDate').value,to=$('toDate').value,branchId=$('branch').value;
+ if(!from||!to||from>to)throw Error('Rentang tanggal tidak valid.');
+ let q=sb.from('v_akbms_sales_daily_by_source').select('*').gte('transaction_date',from).lte('transaction_date',to).order('transaction_date',{ascending:false});
+ if(branchId!=='all')q=q.eq('branch_id',branchId);
+ const {data:sourceRows,error}=await q;if(error)throw error;
+ const rows=(sourceRows||[]).filter(s=>branches.some(b=>b.id===s.branch_id));
+ const bmap=new Map(branches.map(b=>[b.id,b.branch_name]));
+ const revenue=rows.reduce((a,s)=>a+Number(s.total_revenue||0),0),totalCogs=rows.reduce((a,s)=>a+Number(s.total_cogs||0),0),grossProfit=revenue-totalCogs,totalQty=rows.reduce((a,s)=>a+Number(s.total_quantity||0),0),reportCount=rows.reduce((a,s)=>a+Number(s.report_or_transaction_count||0),0);
+ let eq=sb.from('operational_expenses').select('id,branch_id,expense_date,category,description,amount,payment_method,notes,status,created_by,approved_by,approved_at,rejection_reason').gte('expense_date',from).lte('expense_date',to).order('expense_date',{ascending:false});
+ if(branchId!=='all')eq=eq.eq('branch_id',branchId);
+ const {data:expenseRows,error:expenseError}=await eq;if(expenseError)throw expenseError;
+ const expensesList=expenseRows||[],approvedExpenses=expensesList.filter(e=>(e.status||'pending')==='approved'),totalExpense=approvedExpenses.reduce((a,e)=>a+Number(e.amount||0),0),pending=expensesList.filter(e=>(e.status||'pending')==='pending');
+ const expenseByBranch=new Map();approvedExpenses.filter(e=>e.branch_id).forEach(e=>expenseByBranch.set(e.branch_id,(expenseByBranch.get(e.branch_id)||0)+Number(e.amount||0)));
+ $('revenue').textContent=money(revenue);$('cogs').textContent=money(totalCogs);$('profit').textContent=money(grossProfit);$('expenses').textContent=money(totalExpense);$('netProfit').textContent=money(grossProfit-totalExpense);$('quantity').textContent=qty(totalQty);$('reports').textContent=qty(reportCount);
+ $('period').textContent=`Periode ${from} sampai ${to} • ${branchId==='all'?'Semua outlet yang dapat diakses':bmap.get(branchId)||'Outlet terpilih'}`;
+ const branchAgg=new Map();rows.forEach(s=>{let x=branchAgg.get(s.branch_id)||{qty:0,revenue:0,cogs:0,count:0};x.qty+=Number(s.total_quantity||0);x.revenue+=Number(s.total_revenue||0);x.cogs+=Number(s.total_cogs||0);x.count+=Number(s.report_or_transaction_count||0);branchAgg.set(s.branch_id,x)});
+ $('byBranch').innerHTML=table([...branchAgg.entries()].sort((a,b)=>b[1].revenue-a[1].revenue).map(([id,x])=>{const ex=expenseByBranch.get(id)||0;return `<tr><td>${esc(bmap.get(id)||'Outlet')}</td><td>${qty(x.count)}</td><td>${qty(x.qty)}</td><td class="right">${money(x.revenue)}</td><td class="right">${money(x.cogs)}</td><td class="right">${money(ex)}</td><td class="right">${money(x.revenue-x.cogs-ex)}</td></tr>`}),['Outlet','Laporan / transaksi','Qty','Omzet','HPP','Biaya outlet','Laba bersih']);
+ const sourceAgg=new Map();rows.forEach(s=>{let x=sourceAgg.get(s.source_system)||{count:0,qty:0,revenue:0,cogs:0};x.count+=Number(s.report_or_transaction_count||0);x.qty+=Number(s.total_quantity||0);x.revenue+=Number(s.total_revenue||0);x.cogs+=Number(s.total_cogs||0);sourceAgg.set(s.source_system,x)});
+ $('bySource').innerHTML=table([...sourceAgg.entries()].map(([name,x])=>`<tr><td>${esc(name)}</td><td>${qty(x.count)}</td><td>${qty(x.qty)}</td><td class="right">${money(x.revenue)}</td><td class="right">${money(x.cogs)}</td><td class="right">${money(x.revenue-x.cogs)}</td></tr>`),['Sumber','Laporan / transaksi','Qty','Omzet','HPP','Laba kotor']);
+ let pq=sb.from('v_akbms_payment_summary_by_source').select('*').gte('transaction_date',from).lte('transaction_date',to).order('transaction_date',{ascending:false});if(branchId!=='all')pq=pq.eq('branch_id',branchId);
+ const {data:paymentRows,error:paymentError}=await pq;if(paymentError)throw paymentError;
+ const payAgg=new Map();(paymentRows||[]).filter(x=>branches.some(b=>b.id===x.branch_id)).forEach(x=>{const key=x.payment_method||'Belum tercatat';let a=payAgg.get(key)||{count:0,qty:0,amount:0,cogs:0};a.count+=Number(x.item_or_transaction_count||0);a.qty+=Number(x.total_quantity||0);a.amount+=Number(x.total_amount||0);a.cogs+=Number(x.total_cogs||0);payAgg.set(key,a)});
+ $('byPayment').innerHTML=table([...payAgg.entries()].sort((a,b)=>b[1].amount-a[1].amount).map(([method,x])=>`<tr><td>${esc(method)}</td><td>${qty(x.count)}</td><td>${qty(x.qty)}</td><td class="right">${money(x.amount)}</td><td class="right">${money(x.cogs)}</td></tr>`),['Metode pembayaran','Jumlah catatan','Qty','Omzet','HPP']);
+ const productAgg=new Map();let oldq=sb.from('daily_sales').select('id,branch_id').eq('status','submitted').gte('sales_date',from).lte('sales_date',to);if(branchId!=='all')oldq=oldq.eq('branch_id',branchId);
+ const {data:oldSales,error:oldErr}=await oldq;if(oldErr)throw oldErr;const saleIds=(oldSales||[]).filter(x=>branches.some(b=>b.id===x.branch_id)).map(x=>x.id);
+ if(saleIds.length){const {data:oldItems,error:oldItemsErr}=await sb.from('daily_sales_items').select('menu_product_id,quantity,line_total,cogs_total').in('daily_sale_id',saleIds);if(oldItemsErr)throw oldItemsErr;(oldItems||[]).forEach(i=>{let x=productAgg.get(i.menu_product_id)||{name:'',qty:0,revenue:0,cogs:0};x.qty+=Number(i.quantity||0);x.revenue+=Number(i.line_total||0);x.cogs+=Number(i.cogs_total||0);productAgg.set(i.menu_product_id,x)})}
+ let posq=sb.from('v_akbms_pos_transaction_detail').select('branch_id,menu_name,menu_quantity,menu_line_total,menu_cogs,addons,addon_revenue,addon_cogs').gte('transaction_date',from).lte('transaction_date',to).eq('status','completed');if(branchId!=='all')posq=posq.eq('branch_id',branchId);
+ const {data:posItems,error:posErr}=await posq;if(posErr)throw posErr;
+ const addonAgg=new Map();
+ (posItems||[]).filter(x=>branches.some(b=>b.id===x.branch_id)).forEach(i=>{
+   const key='pos:'+i.menu_name;let x=productAgg.get(key)||{name:i.menu_name||'Menu POS',qty:0,revenue:0,cogs:0};
+   x.qty+=Number(i.menu_quantity||0);x.revenue+=Number(i.menu_line_total||0);x.cogs+=Number(i.menu_cogs||0);productAgg.set(key,x);
+   const addonLabel=String(i.addons||'').trim();
+   if(addonLabel && addonLabel!=='-'){
+     let a=addonAgg.get(addonLabel)||{name:addonLabel,qty:0,revenue:0,cogs:0};
+     a.qty+=Number(i.menu_quantity||0);
+     a.revenue+=Number(i.addon_revenue||0);
+     a.cogs+=Number(i.addon_cogs||0);
+     addonAgg.set(addonLabel,a);
+   }
+ });
+ $('byAddon').innerHTML=addonAgg.size
+   ?table([...addonAgg.values()].sort((a,b)=>b.revenue-a.revenue).map(x=>`<tr><td>${esc(x.name)}</td><td>${qty(x.qty)}</td><td class="right">${money(x.revenue)}</td><td class="right">${money(x.cogs)}</td><td class="right">${money(x.revenue-x.cogs)}</td></tr>`),['Topping pada item menu','Qty menu terkait','Omzet topping','HPP topping','Laba kotor topping'])
+   :'<p class="empty">Belum ada penjualan topping POS pada periode ini.</p>';
+ const oldProductIds=[...productAgg.keys()].filter(x=>!String(x).startsWith('pos:'));if(oldProductIds.length){const {data:products,error:pe}=await sb.from('products').select('id,product_name').in('id',oldProductIds);if(pe)throw pe;(products||[]).forEach(p=>{const x=productAgg.get(p.id);if(x)x.name=p.product_name})}
+ // Satukan penjualan lama dan POS berdasarkan nama menu agar menu yang sama tidak tampil dua baris.
+ const mergedProducts=new Map();
+ [...productAgg.values()].forEach(x=>{const name=(x.name||'Menu').trim();const key=name.toLocaleLowerCase('id-ID');const m=mergedProducts.get(key)||{name,qty:0,revenue:0,cogs:0};m.qty+=x.qty;m.revenue+=x.revenue;m.cogs+=x.cogs;mergedProducts.set(key,m)});
+ $('byProduct').innerHTML=table([...mergedProducts.values()].sort((a,b)=>b.qty-a.qty).map(x=>`<tr><td>${esc(x.name)}</td><td>${qty(x.qty)}</td><td class="right">${money(x.revenue)}</td><td class="right">${money(x.cogs)}</td><td class="right">${money(x.revenue-x.cogs)}</td></tr>`),['Menu','Terjual','Omzet item menu','HPP item menu','Laba kotor item menu']);
+ $('expenseList').innerHTML=table(expensesList.map(e=>`<tr><td>${esc(e.expense_date)}</td><td>${esc(e.branch_id?bmap.get(e.branch_id)||'Outlet':'Pusat')}</td><td>${esc(e.category)}</td><td>${esc(e.description)}</td><td class="right">${money(e.amount)}</td><td>${esc(e.status||'pending')}</td></tr>`),['Tanggal','Lokasi','Jenis','Keterangan','Jumlah','Status']);
+ $('pendingExpenses').innerHTML=canApprove?table(pending.map(e=>`<tr><td>${esc(e.expense_date)}</td><td>${esc(e.branch_id?bmap.get(e.branch_id)||'Outlet':'Pusat')}</td><td>${esc(e.description)}</td><td class="right">${money(e.amount)}</td><td><button type="button" onclick="approveExpense('${e.id}')">Setujui</button><button type="button" class="rejectBtn" onclick="rejectExpense('${e.id}')">Tolak</button></td></tr>`),['Tanggal','Outlet','Keterangan','Jumlah','Tindakan']):'<p class="empty">Tidak ada akses persetujuan untuk akun ini.</p>';if(canApprove&&!pending.length)$('pendingExpenses').innerHTML='<p class="empty">Tidak ada pengeluaran yang menunggu persetujuan.</p>';
+ $('history').innerHTML=table(rows.map(s=>`<tr><td>${esc(s.transaction_date)}</td><td>${esc(bmap.get(s.branch_id)||'Outlet')}</td><td>${esc(s.source_system)}</td><td>${qty(s.report_or_transaction_count)}</td><td>${qty(s.total_quantity)}</td><td class="right">${money(s.total_revenue)}</td><td class="right">${money(s.total_cogs)}</td><td class="right">${money(s.gross_profit)}</td></tr>`),['Tanggal','Outlet','Sumber','Laporan / transaksi','Qty','Omzet','HPP','Laba kotor']);
+ if(!rows.length)message('Belum ada laporan penjualan pada rentang tanggal dan outlet yang dipilih.');
+}
+$('expenseDate').value=new Date().toLocaleDateString('en-CA');
+$('expenseForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('expenseMsg').textContent='Menyimpan biaya...';
+ const amount=Number($('expenseAmount').value);
+ if(!Number.isFinite(amount)||amount<=0){$('expenseMsg').textContent='Jumlah biaya harus lebih besar dari nol.';return}
+ const payload={expense_date:$('expenseDate').value,category:$('expenseCategory').value,description:$('expenseDescription').value.trim(),amount,payment_method:$('expenseMethod').value||null,notes:$('expenseNotes').value.trim()||null,branch_id:$('expenseBranch').value||null,created_by:user.id,status:'pending'};
+ const {error}=await sb.from('operational_expenses').insert(payload);
+ if(error){$('expenseMsg').textContent='Gagal menyimpan: '+error.message;return}
+ $('expenseMsg').textContent='Pengeluaran berhasil dicatat dan menunggu persetujuan.';
+ $('expenseDescription').value='';$('expenseAmount').value='';$('expenseNotes').value='';$('expenseMethod').value='';
+ await loadReport();
+});
+
+window.approveExpense=async id=>{if(!canApprove)return; if(!confirm('Setujui pengeluaran ini?'))return;const {error}=await sb.from('operational_expenses').update({status:'approved',approved_by:user.id,approved_at:new Date().toISOString(),rejection_reason:null}).eq('id',id);if(error){message('Gagal menyetujui: '+error.message,true);return}await loadReport()};
+window.rejectExpense=async id=>{if(!canApprove)return;const reason=prompt('Alasan penolakan (wajib diisi):');if(reason===null)return;if(!reason.trim()){message('Alasan penolakan wajib diisi.',true);return}const {error}=await sb.from('operational_expenses').update({status:'rejected',approved_by:user.id,approved_at:new Date().toISOString(),rejection_reason:reason.trim()}).eq('id',id);if(error){message('Gagal menolak: '+error.message,true);return}await loadReport()};
+$('apply').onclick=()=>loadReport().catch(e=>message(e.message||String(e),true));
+$('branch').onchange=()=>loadReport().catch(e=>message(e.message||String(e),true));
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();let {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){$('loginMsg').textContent=error.message;return}try{await loadIdentity(data.session);await loadReport()}catch(x){$('loginMsg').textContent=x.message}});
+(async()=>{sb=client();$('fromDate').value=monthStart();$('toDate').value=new Date().toLocaleDateString('en-CA');if(!sb){$('login').hidden=false;$('loginMsg').textContent='Koneksi Supabase belum disetel. Buka halaman login AKBMS terlebih dahulu pada browser ini.';return}try{const {data:{session}}=await sb.auth.getSession();if(session){await loadIdentity(session);await loadReport()}else $('login').hidden=false}catch(e){$('login').hidden=false;$('loginMsg').textContent=e.message}})();
+</script></body></html>
