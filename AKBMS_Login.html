@@ -64,7 +64,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
 
   <details class="config" id="configDetails">
     <summary>Pengaturan koneksi Supabase</summary>
-    <p class="muted">Masukkan Project URL dan anon/public key dari Supabase → Project Settings → API. Jangan gunakan service_role key.</p>
+    <p class="muted">Koneksi Supabase AKBMS kini diatur otomatis. Karyawan tidak perlu memasukkan URL atau API key.</p>
     <div class="field"><label for="projectUrl">Project URL</label><input id="projectUrl" type="url" placeholder="https://xxxx.supabase.co"></div>
     <div class="field"><label for="anonKey">Publishable key / anon public key</label><input id="anonKey" type="password" autocomplete="off" placeholder="sb_publishable_... atau anon key"></div>
     <button id="saveConfig" class="secondary" type="button">Simpan koneksi di browser ini</button>
@@ -80,12 +80,15 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     const el=$(id); el.textContent=text; el.className='notice '+type;
   };
   const clear = id => { $(id).textContent=''; $(id).className='notice'; };
+  const AKBMS_SUPABASE_URL='https://iaohvzmjlxdwtclqupkf.supabase.co';
+  const AKBMS_SUPABASE_KEY='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';
   const loadClient = () => {
-    const url=localStorage.getItem('akbms_supabase_url') || '';
-    const key=localStorage.getItem('akbms_supabase_anon_key') || '';
-    if (!url || !key) return null;
-    try { client = window.supabase.createClient(url,key); return client; }
-    catch(e) { show('configMessage','Konfigurasi tidak valid: '+e.message,'error'); return null; }
+    try {
+      localStorage.setItem('akbms_supabase_url',AKBMS_SUPABASE_URL);
+      localStorage.setItem('akbms_supabase_anon_key',AKBMS_SUPABASE_KEY);
+      client=window.supabase.createClient(AKBMS_SUPABASE_URL,AKBMS_SUPABASE_KEY);
+      return client;
+    } catch(e) { show('configMessage','Koneksi AKBMS gagal: '+e.message,'error'); return null; }
   };
   const roleLabel = role => ({
     owner:'OWNER', central_admin:'ADMIN PUSAT',
