@@ -139,13 +139,9 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
       const userResult=await client.auth.updateUser({password});
       if(userResult.error)throw userResult.error;
       const email=result.data.session.user.email||'';
-      await client.auth.signOut();
       $('inviteForm').reset();
-      $('inviteView').classList.add('hidden');
-      $('loginView').classList.remove('hidden');
-      $('email').value=email;
-      show('loginMessage','Password berhasil dibuat. Akun Anda aktif. Silakan login menggunakan email dan password baru.','success');
-      history.replaceState(null,document.title,window.location.pathname);
+      show('inviteMessage','Password berhasil dibuat. Lanjutkan pengisian data diri dan unggah KTP.','success');
+      location.href='AKBMS_Daftar_Karyawan.html';
     }catch(err){show('inviteMessage','Aktivasi gagal: '+(err.message||String(err)),'error');}
     finally{btn.disabled=false;btn.textContent='Aktifkan akun';}
   });
