@@ -21,24 +21,54 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 <main id="app" class="hidden"><div><div class="muted">PENGELOLAAN DATA</div><h1>Data Master</h1><div class="muted">Tambah karyawan, outlet, dan menu/produk. Perubahan hanya tersimpan setelah berhasil disimpan ke Supabase.</div></div>
 <div id="msg" aria-live="polite"></div>
 <nav class="tabs"><button class="tab active" data-tab="staff">＋ Karyawan</button><button class="tab" data-tab="branch">＋ Outlet</button><button class="tab" data-tab="product">＋ Menu / Produk</button><button class="tab" data-tab="settings">⚙ Pengaturan Usaha</button></nav>
-<section id="staff" class="panel"><h2>Tambah karyawan</h2><p class="muted">Mencatat data karyawan dahulu. Akun login dapat dihubungkan kemudian; tidak ada password yang dibuat di sini.</p>
-<form id="staffForm"><div class="grid">
-<div class="field"><label>Nama lengkap *</label><input name="full_name" required maxlength="120"></div>
-<div class="field"><label>Nomor telepon</label><input name="phone" inputmode="tel" maxlength="30"></div>
-<div class="field"><label>Email (opsional)</label><input name="email" type="email" maxlength="160"></div>
-<div class="field"><label>Jabatan</label><input name="position_name" placeholder="Contoh: Kasir, Crew, Manajer"></div>
-<div class="field"><label>Outlet penempatan</label><select name="branch_id" id="staffBranch"><option value="">Belum ditentukan</option></select></div>
-<div class="field"><label>Status</label><select name="employment_status"><option value="active">Aktif</option><option value="inactive">Tidak aktif</option></select></div>
-<div class="field full"><label>Catatan</label><textarea name="notes" maxlength="1000"></textarea></div>
-</div><div class="actions"><button type="submit">Simpan karyawan</button><button type="button" class="secondary" id="inviteEmployeeBtn">Kirim undangan akun</button></div><p class="muted">Undangan dikirim ke email yang dapat diakses karyawan. Setelah menerima undangan dan membuat password, simpan data karyawan lalu hubungkan akunnya.</p></form><div class="actions" style="margin-top:18px"><button type="button" class="secondary" id="activeStaffBtn">Karyawan aktif</button><button type="button" class="secondary" id="resignedStaffBtn">Arsip resign</button></div><section id="editEmployeePanel" class="panel hidden" style="margin-top:14px"><h2>Edit data karyawan</h2><form id="editEmployeeForm"><input type="hidden" name="id"><div class="grid">
-<div class="field"><label>Nama lengkap *</label><input name="full_name" required maxlength="120"></div>
-<div class="field"><label>Nomor telepon</label><input name="phone" maxlength="30"></div>
-<div class="field"><label>Email</label><input name="email" type="email" maxlength="160"></div>
-<div class="field"><label>Jabatan</label><input name="position_name" maxlength="120"></div>
-<div class="field"><label>Outlet penempatan</label><select name="branch_id" id="editStaffBranch"><option value="">Belum ditentukan</option></select></div>
-<div class="field"><label>Status</label><select name="employment_status"><option value="active">Aktif</option><option value="inactive">Tidak aktif</option></select></div>
-<div class="field full"><label>Catatan</label><textarea name="notes" maxlength="1000"></textarea></div>
-</div><div class="actions"><button type="submit">Simpan perubahan</button><button type="button" class="secondary" id="cancelEditEmployee">Batal</button></div></form></section><div id="staffList" class="list"></div></section>
+<section id="staff" class="panel">
+<div id="staffListPage">
+ <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Daftar Staf</h2><p class="muted">Pilih staf untuk melihat rincian akun, peran, dan outlet penempatan.</p></div><button type="button" id="addStaffBtn">＋ Tambah Staf Baru</button></div>
+ <input id="staffSearch" type="search" placeholder="Cari nama staf / telepon..." aria-label="Cari nama staf atau telepon" style="margin-top:12px">
+ <div class="actions"><button type="button" class="secondary" id="activeStaffBtn">Staf aktif</button><button type="button" class="secondary" id="resignedStaffBtn">Arsip resign</button></div>
+ <div id="staffList" class="list"></div>
+</div>
+<div id="staffAddPage" class="hidden">
+ <div class="actions"><button type="button" class="secondary" id="backToStaffList">← Daftar Staf</button></div>
+ <h2>Tambah Staf Baru</h2><p class="muted">Masukkan identitas staf. Akun login dapat dipilih dan dihubungkan setelah data staf disimpan.</p>
+ <form id="staffForm"><div class="grid">
+ <div class="field"><label>Nama lengkap *</label><input name="full_name" required maxlength="120"></div>
+ <div class="field"><label>Nomor telepon</label><input name="phone" inputmode="tel" maxlength="30"></div>
+ <div class="field"><label>Email (opsional)</label><input name="email" type="email" maxlength="160"></div>
+ <div class="field"><label>Jabatan</label><input name="position_name" placeholder="Contoh: Kasir, Crew, Manajer"></div>
+ <div class="field"><label>Outlet penempatan</label><select name="branch_id" id="staffBranch"><option value="">Belum ditentukan</option></select></div>
+ <div class="field"><label>Status</label><select name="employment_status"><option value="active">Aktif</option><option value="inactive">Tidak aktif</option></select></div>
+ <div class="field full"><label>Catatan</label><textarea name="notes" maxlength="1000"></textarea></div>
+ </div><div class="actions"><button type="submit">Simpan staf</button></div></form>
+</div>
+<div id="staffDetailPage" class="hidden">
+ <div class="actions"><button type="button" class="secondary" id="backFromStaffDetail">← Daftar Staf</button></div>
+ <div class="panel" style="text-align:center;margin-top:12px">
+  <div id="detailAvatar" style="width:52px;height:52px;border-radius:50%;background:#176b43;color:white;display:grid;place-items:center;font-size:22px;font-weight:800;margin:0 auto 8px">S</div>
+  <h2 id="detailName">Nama Staf</h2><span id="detailStatus" class="muted">Aktif</span>
+ </div>
+ <div class="panel"><h2>Rincian Akun</h2><div class="grid">
+  <div class="field full"><label>Akun AKBMS</label><div id="detailAccount" class="muted">Belum terhubung</div></div>
+  <div class="field"><label>No. Handphone Staf</label><div id="detailPhone">—</div></div>
+  <div class="field"><label>Email</label><div id="detailEmail">—</div></div>
+ </div><div class="actions" id="accountActions"></div></div>
+ <div class="panel"><h2>Peran yang Diberikan</h2>
+  <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Staf</option><option value="branch_manager">Manajer Cabang</option></select></div>
+  <div class="field" style="margin-top:12px"><label>Outlet penempatan</label><select id="detailBranch"><option value="">Pilih outlet</option></select></div>
+  <div class="actions"><button type="button" id="saveStaffAssignment">Simpan Penugasan</button></div>
+ </div>
+ <div class="actions"><button type="button" class="secondary" id="editStaffDetail">Edit Data Staf</button></div>
+</div>
+<section id="editEmployeePanel" class="panel hidden" style="margin-top:14px"><h2>Edit data staf</h2><form id="editEmployeeForm"><input type="hidden" name="id"><div class="grid">
+ <div class="field"><label>Nama lengkap *</label><input name="full_name" required maxlength="120"></div>
+ <div class="field"><label>Nomor telepon</label><input name="phone" maxlength="30"></div>
+ <div class="field"><label>Email</label><input name="email" type="email" maxlength="160"></div>
+ <div class="field"><label>Jabatan</label><input name="position_name" maxlength="120"></div>
+ <div class="field"><label>Outlet penempatan</label><select name="branch_id" id="editStaffBranch"><option value="">Belum ditentukan</option></select></div>
+ <div class="field"><label>Status</label><select name="employment_status"><option value="active">Aktif</option><option value="inactive">Tidak aktif</option></select></div>
+ <div class="field full"><label>Catatan</label><textarea name="notes" maxlength="1000"></textarea></div>
+ </div><div class="actions"><button type="submit">Simpan perubahan</button><button type="button" class="secondary" id="cancelEditEmployee">Batal</button></div></form></section>
+</section>
 <section id="branch" class="panel hidden"><h2>Tambah outlet</h2><p class="muted">Membuat data outlet baru. Kode outlet harus unik.</p>
 <form id="branchForm"><div class="grid">
 <div class="field"><label>Kode outlet *</label><input name="branch_code" required maxlength="30" placeholder="Contoh: AKB-0101"></div>
