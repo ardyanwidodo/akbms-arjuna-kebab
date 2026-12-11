@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AKBMS — Monitoring Admin</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#176b43;--bg:#f3f6f3;--line:#e1e9e2;--ink:#17231c;--muted:#68766e}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui}header{background:#fff;border-bottom:1px solid var(--line);padding:16px;position:sticky;top:0;z-index:2}header a{color:var(--green);text-decoration:none;font-weight:700}main{max-width:1200px;margin:auto;padding:18px}.intro{background:#155d39;color:#fff;padding:20px;border-radius:16px;margin-bottom:16px}.intro p{color:#e1eee5;margin-bottom:0}.tabs{display:flex;gap:8px;overflow:auto;margin:14px 0}.tabs button{border:1px solid var(--line);background:white;padding:10px 14px;border-radius:10px;white-space:nowrap;font-weight:700}.tabs button.active{background:var(--green);color:white}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;overflow:auto}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}.stat b{font-size:22px;display:block}.stat small{color:var(--muted)}table{border-collapse:collapse;width:100%;min-width:680px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);font-size:12px}th{color:var(--muted);background:#f8faf8;position:sticky;top:0}.muted{color:var(--muted)}.alert{padding:12px;background:#fff;border-radius:10px;margin:12px 0}.hidden{display:none!important}@media(max-width:650px){.stats{grid-template-columns:repeat(2,1fr)}main{padding:12px}.intro{padding:16px}}
+</style></head><body>
+<header><a href="AKBMS_Menu_Utama_Sederhana.html">← Menu Utama</a> <span style="float:right;color:#68766e">Admin • Tampilan baca saja</span></header>
+<main><section class="intro"><h2 style="margin:0">Monitoring Operasional</h2><p>Admin dapat memantau data karyawan, jadwal, absensi, stok, dan distribusi seluruh outlet. Halaman ini tidak menyediakan fungsi pengubahan data.</p></section>
+<div id="msg" class="alert">Memuat data…</div><section class="stats" id="stats"></section>
+<nav class="tabs" id="tabs"><button data-tab="employees" class="active">Karyawan</button><button data-tab="schedules">Jadwal</button><button data-tab="attendance">Absensi</button><button data-tab="branch_stock">Stok Outlet</button><button data-tab="warehouse_stock">Stok Gudang</button><button data-tab="transfers">Distribusi</button></nav>
+<section class="panel"><div id="caption" style="font-weight:800;margin-bottom:10px">Data Karyawan</div><div id="tableWrap" class="muted">Menyiapkan data…</div></section></main>
+<script>
+(()=>{'use strict';
+const URL='https://iaohvzmjlxdwtclqupkf.supabase.co',KEY='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';
+const $=id=>document.getElementById(id);let sb,data={},current='employees';
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=v=>v?new Date(v).toLocaleString('id-ID'):'—';
+const fields={
+ employees:['Nama','Jabatan','Outlet','Telepon','Email','Status'],
+ schedules:['Tanggal','Nama','Outlet','Mulai','Selesai','Catatan'],
+ attendance:['Waktu','Nama','Outlet','Jenis','Akurasi (m)','Catatan'],
+ branch_stock:['Outlet','Produk','Jumlah','Satuan'],
+ warehouse_stock:['Produk','Jumlah','Satuan'],
+ transfers:['Tanggal','Outlet','Status','Jumlah','Catatan']
+};
+const keys={
+ employees:['full_name','position_name','branch_name','phone','email','employment_status'],
+ schedules:['work_date','employee_name','branch_name','start_time','end_time','notes'],
+ attendance:['recorded_at','employee_name','branch_name','attendance_type','location_accuracy_m','notes'],
+ branch_stock:['branch_name','product_name','quantity','unit'],
+ warehouse_stock:['product_name','quantity','unit'],
+ transfers:['transfer_date','branch_name','status','total_quantity','dispatch_notes']
+};
+const labels={employees:'Data Karyawan',schedules:'Jadwal Kerja (7 hari sebelumnya – 30 hari ke depan)',attendance:'Absensi (30 hari terakhir)',branch_stock:'Persediaan Seluruh Outlet',warehouse_stock:'Persediaan Gudang',transfers:'Riwayat Distribusi (30 hari terakhir)'};
+function render(){const rows=data[current]||[];$('caption').textContent=labels[current];if(!rows.length){$('tableWrap').innerHTML='<p class="muted">Belum ada data pada periode ini.</p>';return}const heads=fields[current],cols=keys[current];$('tableWrap').innerHTML='<table><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+cols.map(k=>'<td>'+esc((k==='recorded_at'||k==='transfer_date'||k==='work_date')?date(row[k]):row[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+async function init(){sb=window.supabase.createClient(URL,KEY);const {data:{session}}=await sb.auth.getSession();if(!session){$('msg').textContent='Silakan login terlebih dahulu melalui halaman login AKBMS.';return}const {data:roles,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);if(re)throw re;const isAdmin=(roles||[]).some(x=>x.role==='central_admin'&&!x.branch_id),isOwner=(roles||[]).some(x=>x.role==='owner'&&!x.branch_id);if(!isAdmin&&!isOwner){$('msg').textContent='Akses ditolak. Halaman monitoring ini khusus Admin dan Owner.';return}const {data:result,error}=await sb.rpc('akbms_admin_read_overview');if(error)throw error;data=result||{};$('msg').textContent='Data berhasil dimuat • '+date(data.generated_at);$('stats').innerHTML=[['Karyawan',data.employees?.length],['Jadwal',data.schedules?.length],['Absensi',data.attendance?.length],['Pengiriman',data.transfers?.length]].map(x=>'<div class="stat"><b>'+Number(x[1]||0)+'</b><small>'+x[0]+'</small></div>').join('');render()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;current=b.dataset.tab;document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('active',x===b));render()});
+init().catch(e=>{$('msg').textContent='Gagal memuat: '+(e.message||e);});
+})();
+</script></body></html>
