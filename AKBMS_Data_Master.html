@@ -196,7 +196,7 @@ async function load(){
  else render('productList',p.data,x=>x.product_name,x=>x.sku+' • '+x.unit+' • Rp'+Number(x.sale_price||0).toLocaleString('id-ID'));
 }
 function bindForm(id,table,build,success){
- $(id).addEventListener('submit',async ev=>{ev.preventDefault();const form=ev.currentTarget;const btn=form.querySelector('button[type=submit]');btn.disabled=true;try{const payload=build(form);const {error}=await sb.from(table).insert(payload);if(error)throw error;form.reset();if(id==='productForm'){form.elements.unit.value='pcs';form.elements.sale_price.value='0';form.elements.cost_price.value='0';}if(id==='branchForm')form.elements.is_active.value='true';if(id==='staffForm')form.elements.employment_status.value='active';show(success);await load();}catch(e){show('Data belum tersimpan: '+(e.message||'Terjadi kesalahan'),true);}finally{btn.disabled=false;}});
+ $(id).addEventListener('submit',async ev=>{ev.preventDefault();const form=ev.currentTarget;const btn=form.querySelector('button[type=submit]');btn.disabled=true;try{const payload=build(form);const {error}=await sb.from(table).insert(payload);if(error)throw error;form.reset();if(id==='productForm'){form.elements.unit.value='pcs';form.elements.sale_price.value='0';form.elements.cost_price.value='0';}if(id==='branchForm')form.elements.is_active.value='true';if(id==='staffForm')form.elements.employment_status.value='active';if(id==='staffForm')showStaffPage('list');show(success);await load();}catch(e){show('Data belum tersimpan: '+(e.message||'Terjadi kesalahan'),true);}finally{btn.disabled=false;}});
 }
 async function init(){
  if(!url||!key||!window.supabase){$('login').classList.remove('hidden');return;}
