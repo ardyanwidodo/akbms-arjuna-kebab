@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AKBMS — Laporan Penjualan</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#1d2b22;background:#f3f6f3}*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:18px}.hero,.card{background:#fff;border:1px solid #e0e8e1;border-radius:16px;padding:18px;margin-bottom:14px}.hero{background:#176b43;color:#fff}.hero p{color:#e1eee5;font-size:13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}label{display:block;font-size:12px;font-weight:700;color:#647168;margin:10px 0 6px}input,select,button{width:100%;padding:12px;border:1px solid #d5dfd7;border-radius:10px;font:inherit;background:#fff}button{background:#176b43;color:#fff;border:0;font-weight:750;margin-top:14px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.kpi{background:#f4f8f4;border-radius:12px;padding:13px}.kpi small{color:#66736a}.kpi strong{display:block;font-size:21px;margin-top:6px}.muted{color:#6c786f;font-size:12px;line-height:1.5}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:500px;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e9eee9}th{color:#69756c}.right{text-align:right}.msg{padding:12px;background:#fff0ed;color:#923b27;border-radius:10px;margin:10px 0}.hidden{display:none!important}@media(max-width:600px){main{padding:12px}.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.card,.hero{padding:14px}}
+</style></head><body><main>
+<section class="hero"><h1>Laporan Penjualan</h1><p>Ringkasan omzet dan jumlah produk terjual seluruh outlet. Laporan ini tidak menampilkan HPP maupun laba bersih.</p></section>
+<section id="login" class="card hidden"><h2>Masuk ke AKBMS</h2><p class="muted">Silakan login melalui halaman utama.</p><a href="AKBMS_Login.html">Buka halaman login</a></section>
+<div id="app" class="hidden"><div id="msg"></div>
+<section class="card"><h2>Filter laporan</h2><div class="grid"><div><label>Dari tanggal</label><input id="from" type="date"></div><div><label>Sampai tanggal</label><input id="to" type="date"></div></div><label>Outlet</label><select id="branch"><option value="all">Semua outlet</option></select><button id="load">Tampilkan laporan</button></section>
+<section class="card"><h2>Ringkasan penjualan</h2><div class="kpis"><div class="kpi"><small>Total omzet</small><strong id="revenue">Rp0</strong></div><div class="kpi"><small>Produk terjual</small><strong id="qty">0</strong></div><div class="kpi"><small>Jumlah transaksi/laporan</small><strong id="count">0</strong></div></div><p class="muted" id="period"></p></section>
+<section class="card"><h2>Penjualan per outlet</h2><div class="scroll" id="byBranch"></div></section>
+<section class="card"><h2>Rincian sumber penjualan</h2><div class="scroll" id="bySource"></div></section>
+</div></main>
+<script>
+(()=>{const $=id=>document.getElementById(id);let sb,branches=[];
+const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:0});
+const num=n=>Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:2});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function table(rows,heads){return rows.length?'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="muted">Belum ada data pada periode ini.</p>'}
+async function init(){sb=window.supabase.createClient('https://iaohvzmjlxdwtclqupkf.supabase.co','sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ');
+const {data:{session}}=await sb.auth.getSession();if(!session){$('login').classList.remove('hidden');return}
+const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);if(me){$('login').classList.remove('hidden');return}
+const roles=m||[];const admin=roles.some(x=>x.role==='central_admin'&&!x.branch_id);const owner=roles.some(x=>x.role==='owner'&&!x.branch_id);const manager=roles.some(x=>x.role==='branch_manager'&&!x.branch_id);
+if(!admin&&!owner&&!manager){$('login').classList.remove('hidden');return}
+const {data:b,error}=await sb.from('branches').select('id,branch_name,branch_code,is_active').eq('is_active',true).order('branch_name');if(error){$('login').classList.remove('hidden');return}
+branches=(b||[]).filter(x=>owner||admin||manager||roles.some(r=>r.branch_id===x.id));
+$('branch').innerHTML='<option value="all">Semua outlet</option>'+branches.map(x=>'<option value="'+x.id+'">'+esc(x.branch_name)+' ('+esc(x.branch_code)+')</option>').join('');
+const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);$('from').value=start.toLocaleDateString('en-CA');$('to').value=now.toLocaleDateString('en-CA');$('app').classList.remove('hidden');await load();}
+async function load(){const from=$('from').value,to=$('to').value,branch=$('branch').value;let q1=sb.from('daily_sales').select('id,branch_id,sales_date,total_quantity,total_revenue').eq('status','submitted').gte('sales_date',from).lte('sales_date',to);
+let q2=sb.from('pos_transactions').select('id,branch_id,transaction_date,total_quantity,total_amount,status').gte('transaction_date',from).lte('transaction_date',to);
+if(branch!=='all'){q1=q1.eq('branch_id',branch);q2=q2.eq('branch_id',branch)}
+const [a,b]=await Promise.all([q1,q2]);if(a.error||b.error){$('msg').className='msg';$('msg').textContent='Tidak dapat memuat laporan: '+(a.error||b.error).message;return}
+const daily=a.data||[],pos=(b.data||[]).filter(x=>x.status!=='voided');const branchName=new Map(branches.map(x=>[x.id,x.branch_name]));
+const rows=[...daily.map(x=>({branch:x.branch_id,source:'Laporan penjualan harian',date:x.sales_date,qty:Number(x.total_quantity||0),amount:Number(x.total_revenue||0)})),...pos.map(x=>({branch:x.branch_id,source:'POS',date:x.transaction_date,qty:Number(x.total_quantity||0),amount:Number(x.total_amount||0)}))];
+const revenue=rows.reduce((s,x)=>s+x.amount,0),qty=rows.reduce((s,x)=>s+x.qty,0);$('revenue').textContent=money(revenue);$('qty').textContent=num(qty);$('count').textContent=num(rows.length);$('period').textContent='Periode '+from+' sampai '+to+' • Menggabungkan laporan penjualan harian dan transaksi POS.';
+const agg=new Map();rows.forEach(x=>{const z=agg.get(x.branch)||{qty:0,amount:0,count:0};z.qty+=x.qty;z.amount+=x.amount;z.count++;agg.set(x.branch,z)});
+$('byBranch').innerHTML=table([...agg.entries()].map(([id,x])=>'<tr><td>'+esc(branchName.get(id)||'Outlet')+'</td><td class="right">'+num(x.count)+'</td><td class="right">'+num(x.qty)+'</td><td class="right">'+money(x.amount)+'</td></tr>'),['Outlet','Transaksi/Laporan','Produk terjual','Omzet']);
+const sources=['POS','Laporan penjualan harian'].map(s=>{const x=rows.filter(r=>r.source===s);return '<tr><td>'+s+'</td><td class="right">'+num(x.length)+'</td><td class="right">'+num(x.reduce((t,r)=>t+r.qty,0))+'</td><td class="right">'+money(x.reduce((t,r)=>t+r.amount,0))+'</td></tr>'});
+$('bySource').innerHTML=table(sources,['Sumber','Jumlah','Produk terjual','Omzet']);$('msg').textContent='';}
+$('load').addEventListener('click',load);init().catch(e=>{ $('login').classList.remove('hidden');});})();
+</script></body></html>
