@@ -33,7 +33,7 @@ async function loadIdentity(session){
  const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',user.id);
  if(me)throw me;memberships=m||[];
  const {data:b,error:be}=await sb.from('branches').select('id,branch_name,branch_code,is_active').eq('is_active',true).order('branch_name');
- if(be)throw be;branches=(b||[]).filter(x=>memberships.some(r=>['owner','central_admin'].includes(r.role)||r.branch_id===x.id));
+ if(be)throw be;branches=(b||[]).filter(x=>memberships.some(r=>(['owner','central_admin','branch_manager'].includes(r.role)&&!r.branch_id)||r.branch_id===x.id));
  if(!branches.length)throw Error('Akun ini belum memiliki akses ke outlet aktif.');
  $('branch').innerHTML='<option value="all">Semua outlet yang dapat diakses</option>'+branches.map(x=>`<option value="${x.id}">${esc(x.branch_name)} (${esc(x.branch_code)})</option>`).join('');
  $('login').hidden=true;$('app').hidden=false;
