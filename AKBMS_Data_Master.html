@@ -65,7 +65,7 @@ async function load(){
   sb.from('products').select('sku,product_name,unit,sale_price,is_active').order('product_name').limit(15)
  ]);
  if(b.error)show('Gagal memuat daftar outlet: '+b.error.message,true);
- else {const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,'x=>x.branch_code','x=>x.branch_name');}
+ else {const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif'));}
  if(e.error)show('Gagal memuat daftar karyawan: '+e.error.message,true);
  else render('staffList',e.data,x=>x.full_name,x=>(x.position_name||'Jabatan belum diisi')+' • '+(x.branches?.branch_name||'Belum ditempatkan')+' • '+(x.employment_status==='active'?'Aktif':'Tidak aktif'));
  if(p.error)show('Gagal memuat daftar produk: '+p.error.message,true);
