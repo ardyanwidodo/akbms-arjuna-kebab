@@ -56,11 +56,12 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
    <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_GEOFENCE.html"><div class="ico">◷</div><strong>Absensi</strong><small>Check-in dan check-out karyawan.</small></a>
    <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Data_Master.html"><div class="ico">♙</div><strong>Tambah Karyawan</strong><small>Daftarkan karyawan tanpa membuat akun login terlebih dahulu.</small></a>
    <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Kas_Serah_Terima.html"><div class="ico">◫</div><strong>Kas & Pengeluaran</strong><small>Kas outlet, serah-terima, dan biaya.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang" href="AKBMS_Modul_Laporan_Laba_Bersih.html"><div class="ico">▥</div><strong>Laporan Keuangan</strong><small>Omzet, HPP, laba kotor, dan laba bersih.</small></a>
+   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Modul_Laporan_Laba_Bersih.html"><div class="ico">▥</div><strong>Laporan Keuangan</strong><small>Omzet, HPP, laba kotor, dan laba bersih.</small></a>
+   <a class="tile" data-roles="admin_pusat" href="AKBMS_Modul_Laporan_Analitik.html"><div class="ico">▤</div><strong>Laporan Penjualan</strong><small>Ringkasan penjualan seluruh outlet tanpa HPP dan laba bersih.</small></a>
    <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Data_Master.html#branch"><div class="ico">⌖</div><strong>Tambah Outlet</strong><small>Daftarkan outlet atau gerobak baru.</small></a>
    <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Data_Master.html#product"><div class="ico">◇</div><strong>Tambah Menu / Produk</strong><small>Daftarkan SKU, satuan, harga jual, dan modal.</small></a>
   </section>
-  <div class="section-head"><h2>Tambah data</h2><span>Akses khusus Owner / Admin Pusat</span></div>
+  <div class="section-head"><h2>Tambah data</h2><span>Akses khusus Owner</span></div>
   <section class="quick">
    <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Data_Master.html"><strong>＋ Tambah karyawan</strong><small>Buka formulir pendaftaran karyawan.</small></a>
    <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Data_Master.html#branch"><strong>＋ Tambah outlet</strong><small>Buka formulir pendaftaran outlet.</small></a>
@@ -84,7 +85,7 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   localStorage.setItem('akbms_supabase_url',url);localStorage.setItem('akbms_supabase_anon_key',key);
   try{return window.supabase.createClient(url,key)}catch(e){return null}
  };
- const roleLabel=r=>({owner:'Owner',admin_pusat:'Admin Pusat',manajer_cabang:'Manajer Cabang',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
+ const roleLabel=r=>({owner:'Owner',admin_pusat:'Admin',manajer_cabang:'Manager',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
  async function init(){
   const sb=client();
   if(!sb){$('loginRequired').classList.remove('hidden');return}
