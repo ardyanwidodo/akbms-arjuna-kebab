@@ -248,7 +248,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   $('greeting').textContent='Selamat datang, '+(profile?.full_name||'Owner');
   const {data:roles,error:roleErr}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
   if(roleErr){showMsg('statusMsg','Tidak dapat memeriksa peran: '+roleErr.message,'err');return}
-  if(!roles?.some(r=>r.role==='owner')){showMsg('statusMsg','Akun ini tidak memiliki peran Owner. Dashboard Owner dibatasi.','err');return}
+  if(!roles?.some(r=>r.role==='owner')){showMsg('statusMsg','Akun ini tidak memiliki peran Owner. Dashboard Owner dibatasi.','err');return}$('attendanceForm').hidden=true;$('attendanceForm').insertAdjacentHTML('beforebegin','<p class="muted">Dashboard Owner digunakan untuk pemantauan. Absensi masuk/pulang dilakukan melalui akun karyawan atau Manager.</p>');
   try{
    const date=todayLocal();
    const [bc,pc,sc,ac]=await Promise.all([
