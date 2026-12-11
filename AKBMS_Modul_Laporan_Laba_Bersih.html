@@ -9,7 +9,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:980px;margin:auto;padding:18px 14px 42px}.hero,.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px;margin-bottom:16px}.hero h1{font-size:25px;margin:0 0 6px}.hero p,.muted,.hint{color:var(--muted);line-height:1.55}.card h2{font-size:20px;margin:0 0 16px}label{display:block;color:var(--muted);font-weight:600;margin:12px 0 7px}input,select,button{font:inherit;border-radius:14px;border:1px solid var(--line);padding:13px;background:#191d1a;color:var(--text);width:100%;min-height:48px}button{background:var(--green);border:0;font-weight:700;margin-top:14px;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.kpi{border:1px solid var(--line);border-radius:16px;padding:14px}.kpi small{color:var(--muted);display:block}.kpi strong{display:block;color:var(--pale);font-size:21px;margin-top:6px;overflow-wrap:anywhere}.rejectBtn{background:#7b3028;margin-top:6px}.msg{padding:12px;border-radius:12px;background:#1b2921;color:var(--pale);margin:12px 0}.err{background:#351f1b;color:#ffb7a8}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line)}th{color:var(--muted)}.right{text-align:right}.empty{color:var(--muted);padding:12px 0}@media(max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.hero,.card{padding:16px}}
 </style></head>
 <body><main>
-<section class="hero"><h1>Laporan & Analitik AKBMS</h1><p>Pantau penjualan lama dan transaksi POS dalam satu laporan, termasuk omzet, HPP, laba kotor, biaya, dan laba bersih.</p></section>
+<section class="hero"><h1 id="reportTitle">Laporan & Analitik AKBMS</h1><p id="legalName" class="hint"></p><p>Pantau penjualan lama dan transaksi POS dalam satu laporan, termasuk omzet, HPP, laba kotor, biaya, dan laba bersih.</p></section>
 <section id="login" class="card" hidden><h2>Masuk ke AKBMS</h2><form id="loginForm"><label>Email</label><input id="email" type="email" required><label>Password</label><input id="password" type="password" required><button>Masuk</button></form><p id="loginMsg" class="hint"></p></section>
 <section id="app" hidden>
 <div id="message"></div>
@@ -45,6 +45,10 @@ function client(){let u=localStorage.getItem('akbms_supabase_url'),k=localStorag
 function table(rows,headers){if(!rows.length)return '<p class="empty">Belum ada data pada periode ini.</p>';return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`}
 function monthStart(){let d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toLocaleDateString('en-CA')}
 async function loadIdentity(session){
+ const {data:identity,error:identityError}=await sb.from('business_settings').select('brand_name,legal_business_name,business_address,business_phone').eq('settings_key','primary').maybeSingle();
+ if(identityError)throw identityError;
+ if(identity?.brand_name){$('reportTitle').textContent='Laporan & Analitik '+identity.brand_name;document.title='Laporan • '+identity.brand_name;}
+ if(identity?.legal_business_name){$('legalName').textContent='Badan usaha: '+identity.legal_business_name+(identity.business_address?' • '+identity.business_address:'');}
  user=session.user;
  const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',user.id);
  if(me)throw me;memberships=m||[];isGlobalAdmin=memberships.some(r=>['owner','central_admin'].includes(r.role));canApprove=memberships.some(r=>['owner','central_admin','branch_manager','manager'].includes(r.role));
