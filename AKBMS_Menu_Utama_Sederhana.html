@@ -97,7 +97,7 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   if(!sb){$('loginRequired').classList.remove('hidden');return}
   const {data:{session},error}=await sb.auth.getSession();
   if(error||!session){$('loginRequired').classList.remove('hidden');return}
-  const {data:members,error:memberError}=await sb.from('branch_memberships').select('role').eq('user_id',session.user.id);
+  const {data:members,error:memberError}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
   if(memberError){$('loginRequired').classList.remove('hidden');$('loginRequired').querySelector('p').textContent='Tidak dapat memuat hak akses. Silakan masuk kembali atau hubungi admin.';return}
   const roles=[...new Set((members||[]).map(x=>x.role))];
   const roleAliases={central_admin:'admin_pusat',branch_manager:'manajer_cabang',employee:'karyawan'};
