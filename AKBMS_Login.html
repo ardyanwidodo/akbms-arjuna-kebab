@@ -195,8 +195,9 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
       const result=await client.auth.getSession();
       const session=result.data.session;
       await loadBrand();
-      if(inviteFlow && session){showInvite();}
-      else if(inviteFlow && !session){show('loginMessage','Tautan undangan tidak valid atau sudah kedaluwarsa. Minta Owner mengirim undangan baru.','error');}
+      if(inviteFlow && session && (hashParams.get('type')||queryParams.get('type'))==='signup'){location.href='AKBMS_Daftar_Karyawan.html';}
+      else if(inviteFlow && session){showInvite();}
+      else if(inviteFlow && !session){show('loginMessage','Tautan autentikasi tidak valid atau sudah kedaluwarsa. Minta konfirmasi atau tautan baru.','error');}
       else if(session){await renderUser(session);}
     }
   });
