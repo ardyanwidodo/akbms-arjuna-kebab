@@ -20,7 +20,7 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 <div id="login" class="login"><h2>Masuk diperlukan</h2><p class="muted">Silakan login melalui halaman AKBMS, lalu buka kembali halaman Data Master.</p><a href="AKBMS_Login.html">Buka halaman login →</a></div>
 <main id="app" class="hidden"><div><div class="muted">PENGELOLAAN DATA</div><h1>Data Master</h1><div class="muted">Tambah karyawan, outlet, dan menu/produk. Perubahan hanya tersimpan setelah berhasil disimpan ke Supabase.</div></div>
 <div id="msg" aria-live="polite"></div>
-<nav class="tabs"><button class="tab active" data-tab="staff">＋ Karyawan</button><button class="tab" data-tab="branch">＋ Outlet</button><button class="tab" data-tab="product">＋ Menu / Produk</button></nav>
+<nav class="tabs"><button class="tab active" data-tab="staff">＋ Karyawan</button><button class="tab" data-tab="branch">＋ Outlet</button><button class="tab" data-tab="product">＋ Menu / Produk</button><button class="tab" data-tab="settings">⚙ Pengaturan Usaha</button></nav>
 <section id="staff" class="panel"><h2>Tambah karyawan</h2><p class="muted">Mencatat data karyawan dahulu. Akun login dapat dihubungkan kemudian; tidak ada password yang dibuat di sini.</p>
 <form id="staffForm"><div class="grid">
 <div class="field"><label>Nama lengkap *</label><input name="full_name" required maxlength="120"></div>
@@ -47,7 +47,17 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 <div class="field"><label>Harga modal (Rp)</label><input name="cost_price" type="number" min="0" step="0.01" value="0" required></div>
 <div class="field"><label>Status</label><select name="is_active"><option value="true">Aktif</option><option value="false">Tidak aktif</option></select></div>
 </div><div class="actions"><button type="submit">Simpan menu / produk</button></div></form><div id="productList" class="list"></div></section>
-<div class="muted">Catatan: formulir ini tidak mengubah transaksi lama, saldo stok, komposisi resep, atau HPP historis.</div>
+<section id="settings" class="panel hidden"><h2>Identitas usaha</h2><p class="muted">Nama brand dan nama badan usaha dapat diubah secara terpisah.</p><form id="settingsForm"><div class="grid">
+<div class="field"><label>Nama brand *</label><input name="brand_name" required maxlength="160"></div>
+<div class="field"><label>Nama badan usaha</label><input name="legal_business_name" maxlength="200"></div>
+<div class="field"><label>Bentuk badan usaha</label><select name="legal_entity_type"><option value="">Belum ditentukan</option><option>Perorangan</option><option>CV</option><option>PT</option><option>PT Perorangan</option><option>Koperasi</option><option>Lainnya</option></select></div>
+<div class="field"><label>Nomor kontak usaha</label><input name="business_phone" maxlength="40"></div>
+<div class="field"><label>Email usaha</label><input name="business_email" type="email" maxlength="160"></div>
+<div class="field"><label>URL logo</label><input name="logo_url" type="url" maxlength="1000"></div>
+<div class="field full"><label>Alamat usaha</label><textarea name="business_address" maxlength="1000"></textarea></div>
+<div class="field"><label>Warna utama aplikasi</label><input name="primary_color" type="color" value="#176b43"></div>
+</div><div class="actions"><button type="submit">Simpan identitas usaha</button></div></form><p class="muted">Perubahan nama di AKBMS tidak otomatis mengubah legalitas OSS/AHU atau dokumen instansi pemerintah.</p></section>
+<div class="muted">Catatan: perubahan identitas tidak mengubah transaksi lama, saldo stok, komposisi resep, atau HPP historis.</div>
 </main>
 <script>
 (()=>{'use strict';
