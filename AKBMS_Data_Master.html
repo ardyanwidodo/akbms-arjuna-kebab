@@ -83,7 +83,8 @@ async function init(){
  $('app').classList.remove('hidden');await load();
  }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
 }
-function activateTab(id){if(!['staff','branch','product'].includes(id))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}\ndocument.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{activateTab(btn.dataset.tab);history.replaceState(null,'','#'+btn.dataset.tab);}));
+function activateTab(id){if(!['staff','branch','product'].includes(id))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{activateTab(btn.dataset.tab);history.replaceState(null,'','#'+btn.dataset.tab);}));
 bindForm('staffForm','employee_records',f=>({full_name:val(f,'full_name'),phone:val(f,'phone')||null,email:val(f,'email')||null,position_name:val(f,'position_name')||null,branch_id:val(f,'branch_id')||null,employment_status:val(f,'employment_status'),notes:val(f,'notes')||null,created_by:uid}),'Data karyawan berhasil disimpan. Akun login belum dibuat.');
 bindForm('branchForm','branches',f=>({branch_code:val(f,'branch_code').toUpperCase(),branch_name:val(f,'branch_name'),address:val(f,'address')||null,is_active:val(f,'is_active')==='true'}),'Outlet berhasil disimpan.');
 bindForm('productForm','products',f=>({sku:val(f,'sku').toUpperCase(),product_name:val(f,'product_name'),unit:val(f,'unit'),sale_price:Number(val(f,'sale_price')),cost_price:Number(val(f,'cost_price')),is_active:val(f,'is_active')==='true',created_by:uid}),'Menu / produk berhasil disimpan.');
