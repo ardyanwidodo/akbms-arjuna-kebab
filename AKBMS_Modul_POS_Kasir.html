@@ -60,7 +60,7 @@ async function loadHistory(){const {data,error}=await sb.from('pos_transactions'
 $('history').innerHTML=(data||[]).length?`<table><thead><tr><th>No.</th><th>Tanggal</th><th>Qty</th><th>Total</th><th>Pembayaran</th><th>Status</th></tr></thead><tbody>${data.map(t=>`<tr><td>${esc(t.transaction_no)}</td><td>${esc(t.transaction_date)}</td><td>${esc(t.total_quantity)}</td><td>${money(t.total_amount)}</td><td>${esc(t.payment_method)}</td><td>${esc(t.status)}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Belum ada transaksi POS.</p>'}
 async function start(session){user=session.user;const {data:ms,error}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',user.id);if(error)throw error;memberships=ms||[];
 const {data:bs,error:be}=await sb.from('branches').select('id,branch_name,branch_code').eq('is_active',true).order('branch_name');if(be)throw be;
-branches=(bs||[]).filter(b=>memberships.some(m=>['owner','central_admin'].includes(m.role)||m.branch_id===b.id));
+branches=(bs||[]).filter(b=>memberships.some(m=>['owner','central_admin'].includes(m.role)&&!m.branch_id||m.role==='branch_manager'&&!m.branch_id||m.branch_id===b.id));
 if(!branches.length)throw Error('Akun ini belum memiliki akses ke outlet aktif.');
 $('branch').innerHTML=branches.map(b=>`<option value="${b.id}">${esc(b.branch_name)} (${esc(b.branch_code)})</option>`).join('');
 $('login').classList.add('hidden');$('app').classList.remove('hidden');$('txDate').value=new Date().toLocaleDateString('en-CA');await loadBranch()}
