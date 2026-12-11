@@ -59,6 +59,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     <div style="margin:12px 0 8px"><div class="muted">Email</div><strong id="userEmail">—</strong></div>
     <div style="margin:12px 0 8px"><div class="muted">Peran</div><span id="userRole" class="role">Memeriksa…</span></div>
     <div id="homeMessage" class="notice"></div>
+    <button id="openMenuBtn" class="primary" type="button">Buka Menu Utama AKBMS</button>
     <button id="logoutBtn" class="primary">Keluar</button>
   </section>
 
@@ -82,10 +83,10 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
       return client;
     } catch(e) { show('loginMessage','Koneksi AKBMS gagal: '+e.message,'error'); return null; }
   };
-  const roleLabel = role => ({
-    owner:'OWNER', central_admin:'ADMIN PUSAT',
-    branch_manager:'MANAJER CABANG', employee:'KARYAWAN'
-  }[role] || role || 'BELUM ADA PERAN');
+  const roleLabel = (role, branchId) => {
+    if(role==='branch_manager') return branchId===null ? 'MANAGER GLOBAL' : 'MANAGER CABANG';
+    return ({owner:'OWNER', central_admin:'ADMIN PUSAT', employee:'KARYAWAN'}[role] || role || 'BELUM ADA PERAN');
+  };
   const loadBrand = async () => {if(!client)return;const {data}=await client.from('business_settings').select('brand_name').eq('settings_key','primary').maybeSingle();if(data?.brand_name){$('loginBrand').textContent=data.brand_name;document.title='AKBMS — '+data.brand_name;}};
   const showInvite = () => {
     $('loginView').classList.add('hidden');
@@ -120,7 +121,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
       show('homeMessage','Akun berhasil login tetapi belum memiliki penugasan peran. Hubungi Owner atau periksa data branch_memberships.','error');
       return;
     }
-    const roles=[...new Set(memberships.map(m=>roleLabel(m.role)))];
+    const roles=[...new Set(memberships.map(m=>roleLabel(m.role,m.branch_id)))];
     $('userRole').textContent=roles.join(', ');
     if (profileError) show('homeMessage','Login berhasil. Profil belum ditemukan atau belum dapat dibaca.','error');
     else show('homeMessage','Koneksi Supabase aktif. Ini masih layar awal; modul operasional akan ditambahkan setelah pengujian akses.','success');
@@ -168,6 +169,7 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
     if (error) show('loginMessage','Permintaan reset gagal: '+error.message,'error');
     else show('loginMessage','Jika email terdaftar, instruksi reset password akan dikirim. Periksa inbox dan folder spam.','success');
   });
+  $('openMenuBtn').addEventListener('click', () => { location.href='AKBMS_Menu_Utama_Sederhana.html'; });
   $('logoutBtn').addEventListener('click', async () => {
     if (!client) return;
     const {error}=await client.auth.signOut();
