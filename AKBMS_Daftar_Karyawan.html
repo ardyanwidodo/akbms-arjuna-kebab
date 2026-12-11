@@ -36,7 +36,11 @@ async function init(){
  if(!session){showSignup();msg('Isi formulir untuk membuat akun. Setelah itu, buka email konfirmasi dari Supabase untuk melanjutkan.');return;}
  const email=session.user.email||'';
  const {data:existing}=await sb.from('employee_records').select('id').eq('auth_user_id',session.user.id).maybeSingle();
- if(existing){msg('Akun ini sudah terdaftar sebagai karyawan. Silakan login atau hubungi Owner.');return;}
+ const {data:membership}=await sb.from('branch_memberships').select('user_id').eq('user_id',session.user.id).limit(1);
+ if(existing || (membership&&membership.length)){
+   $('signupForm').classList.add('hidden');$('profileForm').classList.add('hidden');
+   msg('Akun ini sudah memiliki akses AKBMS dan tidak dapat digunakan untuk pendaftaran karyawan baru. Keluar dari akun ini, lalu buka tautan pendaftaran menggunakan email calon karyawan.',true);return;
+ }
  $('pemail').value=email;
  $('pname').value=session.user.user_metadata?.full_name||'';
  $('pphone').value=session.user.user_metadata?.phone||'';
