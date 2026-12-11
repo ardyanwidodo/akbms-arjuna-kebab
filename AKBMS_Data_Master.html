@@ -165,7 +165,7 @@ async function openStaffDetail(r){
 }
 $('saveStaffAssignment').addEventListener('click',async()=>{
  if(!selectedEmployee)return;const branchId=$('detailBranch').value,role=$('detailRole').value;
- if(!branchId){show('Pilih outlet penempatan terlebih dahulu.',true);return;}
+ if(!branchId && role==='employee'){show('Untuk Kasir / Karyawan, pilih outlet penempatan terlebih dahulu. Manager dan Admin dapat menggunakan akses global tanpa memilih outlet.',true);return;}
  const btn=$('saveStaffAssignment');btn.disabled=true;
  try{
   const {data,error}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:selectedEmployee.id,branch_id:branchId||null,role}});
