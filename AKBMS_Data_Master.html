@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AKBMS • Data Master</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--g:#176b43;--bg:#f3f6f3;--card:#fff;--ink:#17231c;--muted:#68766e;--line:#e1e9e2;--bad:#a83232}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line);padding:14px max(16px,calc((100% - 1050px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:2}
+.brand{font-weight:800;color:var(--g)}header a{color:var(--g);text-decoration:none;font-weight:700;font-size:13px}
+main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margin:4px 0}.muted{color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:8px;overflow:auto;margin:20px 0 14px}.tab{border:1px solid var(--line);background:#fff;color:#405047;border-radius:11px;padding:10px 14px;font-weight:700;white-space:nowrap}.tab.active{background:var(--g);color:#fff;border-color:var(--g)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}.panel h2{font-size:18px;margin:0 0 5px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}label{font-size:13px;font-weight:700;color:#435148}input,select,textarea{width:100%;border:1px solid #d7e1d9;border-radius:10px;padding:12px;background:#fff;color:var(--ink);font:inherit;min-width:0}textarea{min-height:76px;resize:vertical}
+.actions{display:flex;gap:8px;align-items:center;margin-top:15px;flex-wrap:wrap}button{border:0;border-radius:10px;background:var(--g);color:#fff;padding:12px 16px;font-weight:750;cursor:pointer}button.secondary{background:#edf4ef;color:var(--g)}button:disabled{opacity:.55;cursor:wait}
+.message{padding:11px 13px;border-radius:10px;background:#edf4ef;color:#245a3c;margin:12px 0;font-size:13px}.message.error{background:#fff0f0;color:var(--bad)}
+.list{display:grid;gap:8px;margin-top:14px}.item{border:1px solid var(--line);border-radius:11px;padding:11px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center}.item strong{font-size:14px}.item small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.hidden{display:none!important}.login{max-width:480px;margin:12vh auto;padding:24px;background:white;border:1px solid var(--line);border-radius:16px}
+@media(max-width:600px){main{padding:18px 12px 40px}.grid{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{padding:15px}.item{align-items:flex-start}}
+</style></head><body>
+<header><div class="brand">ARJUNA KEBAB • AKBMS</div><a href="AKBMS_Menu_Utama_Sederhana.html">← Beranda</a></header>
+<div id="login" class="login hidden"><h2>Masuk diperlukan</h2><p class="muted">Silakan login melalui halaman AKBMS, lalu buka kembali halaman Data Master.</p><a href="AKBMS_Login.html">Buka halaman login →</a></div>
+<main id="app" class="hidden"><div><div class="muted">PENGELOLAAN DATA</div><h1>Data Master</h1><div class="muted">Tambah karyawan, outlet, dan menu/produk. Perubahan hanya tersimpan setelah berhasil disimpan ke Supabase.</div></div>
+<div id="msg" aria-live="polite"></div>
+<nav class="tabs"><button class="tab active" data-tab="staff">＋ Karyawan</button><button class="tab" data-tab="branch">＋ Outlet</button><button class="tab" data-tab="product">＋ Menu / Produk</button></nav>
+<section id="staff" class="panel"><h2>Tambah karyawan</h2><p class="muted">Mencatat data karyawan dahulu. Akun login dapat dihubungkan kemudian; tidak ada password yang dibuat di sini.</p>
+<form id="staffForm"><div class="grid">
+<div class="field"><label>Nama lengkap *</label><input name="full_name" required maxlength="120"></div>
+<div class="field"><label>Nomor telepon</label><input name="phone" inputmode="tel" maxlength="30"></div>
+<div class="field"><label>Email (opsional)</label><input name="email" type="email" maxlength="160"></div>
+<div class="field"><label>Jabatan</label><input name="position_name" placeholder="Contoh: Kasir, Crew, Manajer"></div>
+<div class="field"><label>Outlet penempatan</label><select name="branch_id" id="staffBranch"><option value="">Belum ditentukan</option></select></div>
+<div class="field"><label>Status</label><select name="employment_status"><option value="active">Aktif</option><option value="inactive">Tidak aktif</option></select></div>
+<div class="field full"><label>Catatan</label><textarea name="notes" maxlength="1000"></textarea></div>
+</div><div class="actions"><button type="submit">Simpan karyawan</button></div></form><div id="staffList" class="list"></div></section>
+<section id="branch" class="panel hidden"><h2>Tambah outlet</h2><p class="muted">Membuat data outlet baru. Kode outlet harus unik.</p>
+<form id="branchForm"><div class="grid">
+<div class="field"><label>Kode outlet *</label><input name="branch_code" required maxlength="30" placeholder="Contoh: AKB-0101"></div>
+<div class="field"><label>Nama outlet *</label><input name="branch_name" required maxlength="120"></div>
+<div class="field full"><label>Alamat</label><textarea name="address" maxlength="500"></textarea></div>
+<div class="field"><label>Status</label><select name="is_active"><option value="true">Aktif</option><option value="false">Tidak aktif</option></select></div>
+</div><div class="actions"><button type="submit">Simpan outlet</button></div></form><div id="branchList" class="list"></div></section>
+<section id="product" class="panel hidden"><h2>Tambah menu / produk</h2><p class="muted">Membuat master produk. Resep dan relasi bahan baku tetap diatur pada modul resep, bukan otomatis dibuat di formulir ini.</p>
+<form id="productForm"><div class="grid">
+<div class="field"><label>SKU *</label><input name="sku" required maxlength="60" placeholder="Contoh: MN-KEBAB-KECIL"></div>
+<div class="field"><label>Nama menu / produk *</label><input name="product_name" required maxlength="160"></div>
+<div class="field"><label>Satuan *</label><input name="unit" required value="pcs" maxlength="30"></div>
+<div class="field"><label>Harga jual (Rp)</label><input name="sale_price" type="number" min="0" step="1" value="0" required></div>
+<div class="field"><label>Harga modal (Rp)</label><input name="cost_price" type="number" min="0" step="0.01" value="0" required></div>
+<div class="field"><label>Status</label><select name="is_active"><option value="true">Aktif</option><option value="false">Tidak aktif</option></select></div>
+</div><div class="actions"><button type="submit">Simpan menu / produk</button></div></form><div id="productList" class="list"></div></section>
+<div class="muted">Catatan: formulir ini tidak mengubah transaksi lama, saldo stok, komposisi resep, atau HPP historis.</div>
+</main>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const url=localStorage.getItem('akbms_supabase_url'),key=localStorage.getItem('akbms_supabase_anon_key');
+let sb=null,uid=null;
+const show=(text,error=false)=>{$('msg').innerHTML='';const d=document.createElement('div');d.className='message'+(error?' error':'');d.textContent=text;$('msg').appendChild(d);window.scrollTo({top:0,behavior:'smooth'});};
+const val=(f,n)=>f.elements[n].value.trim();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(id,rows,title,sub){const box=$(id);box.innerHTML='';if(!rows?.length){box.innerHTML='<div class="muted">Belum ada data untuk ditampilkan.</div>';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<strong>'+esc(title(r))+'</strong><small>'+esc(sub(r))+'</small>';d.appendChild(a);box.appendChild(d);});}
+async function load(){
+ const [b,e,p]=await Promise.all([
+  sb.from('branches').select('id,branch_code,branch_name,is_active').order('branch_name'),
+  sb.from('employee_records').select('full_name,phone,position_name,employment_status,branch_id,branches(branch_name)').order('created_at',{ascending:false}).limit(15),
+  sb.from('products').select('sku,product_name,unit,sale_price,is_active').order('product_name').limit(15)
+ ]);
+ if(b.error)show('Gagal memuat daftar outlet: '+b.error.message,true);
+ else {const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,'x=>x.branch_code','x=>x.branch_name');}
+ if(e.error)show('Gagal memuat daftar karyawan: '+e.error.message,true);
+ else render('staffList',e.data,x=>x.full_name,x=>(x.position_name||'Jabatan belum diisi')+' • '+(x.branches?.branch_name||'Belum ditempatkan')+' • '+(x.employment_status==='active'?'Aktif':'Tidak aktif'));
+ if(p.error)show('Gagal memuat daftar produk: '+p.error.message,true);
+ else render('productList',p.data,x=>x.product_name,x=>x.sku+' • '+x.unit+' • Rp'+Number(x.sale_price||0).toLocaleString('id-ID'));
+}
+function bindForm(id,table,build,success){
+ $(id).addEventListener('submit',async ev=>{ev.preventDefault();const btn=$(id).querySelector('button[type=submit]');btn.disabled=true;try{const payload=build(ev.currentTarget);const {error}=await sb.from(table).insert(payload);if(error)throw error;ev.currentTarget.reset();if(id==='productForm'){ev.currentTarget.elements.unit.value='pcs';ev.currentTarget.elements.sale_price.value='0';ev.currentTarget.elements.cost_price.value='0';}if(id==='branchForm')ev.currentTarget.elements.is_active.value='true';if(id==='staffForm')ev.currentTarget.elements.employment_status.value='active';show(success);await load();}catch(e){show('Data belum tersimpan: '+(e.message||'Terjadi kesalahan'),true);}finally{btn.disabled=false;}});
+}
+async function init(){
+ if(!url||!key||!window.supabase){$('login').classList.remove('hidden');return;}
+ try{sb=window.supabase.createClient(url,key);const {data:{session},error}=await sb.auth.getSession();if(error||!session){$('login').classList.remove('hidden');return;}uid=session.user.id;
+ const {data:roles,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',uid);
+ if(re)throw re;const admin=(roles||[]).some(x=>!x.branch_id&&['owner','central_admin'].includes(x.role));
+ if(!admin){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Halaman ini hanya untuk Owner atau Admin Pusat.';return;}
+ $('app').classList.remove('hidden');await load();
+ }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
+}
+document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===btn));['staff','branch','product'].forEach(id=>$(id).classList.toggle('hidden',id!==btn.dataset.tab));}));
+bindForm('staffForm','employee_records',f=>({full_name:val(f,'full_name'),phone:val(f,'phone')||null,email:val(f,'email')||null,position_name:val(f,'position_name')||null,branch_id:val(f,'branch_id')||null,employment_status:val(f,'employment_status'),notes:val(f,'notes')||null,created_by:uid}),'Data karyawan berhasil disimpan. Akun login belum dibuat.');
+bindForm('branchForm','branches',f=>({branch_code:val(f,'branch_code').toUpperCase(),branch_name:val(f,'branch_name'),address:val(f,'address')||null,is_active:val(f,'is_active')==='true'}),'Outlet berhasil disimpan.');
+bindForm('productForm','products',f=>({sku:val(f,'sku').toUpperCase(),product_name:val(f,'product_name'),unit:val(f,'unit'),sale_price:Number(val(f,'sale_price')),cost_price:Number(val(f,'cost_price')),is_active:val(f,'is_active')==='true',created_by:uid}),'Menu / produk berhasil disimpan.');
+init();
+})();
+</script></body></html>
