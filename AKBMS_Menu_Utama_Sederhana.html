@@ -96,7 +96,8 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   const {data:members,error:memberError}=await sb.from('branch_memberships').select('role').eq('user_id',session.user.id);
   if(memberError){$('loginRequired').classList.remove('hidden');$('loginRequired').querySelector('p').textContent='Tidak dapat memuat hak akses. Silakan masuk kembali atau hubungi admin.';return}
   const roles=[...new Set((members||[]).map(x=>x.role))];
-  const allowed=new Set(roles.flatMap(r=>r==='employee'?['karyawan']: [r]));
+  const roleAliases={central_admin:'admin_pusat',branch_manager:'manajer_cabang',employee:'karyawan'};
+  const allowed=new Set(roles.map(r=>roleAliases[r]||r));
   document.querySelectorAll('[data-roles]').forEach(el=>{
    const needed=el.dataset.roles.split(',');
    if(!needed.some(r=>allowed.has(r)))el.classList.add('hidden');
