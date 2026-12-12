@@ -87,8 +87,8 @@ begin
   if v_invitation.expires_at <= now() then
     raise exception 'Undangan sudah kedaluwarsa. Minta Owner mengirim tautan baru.';
   end if;
-  if v_invitation.invited_auth_user_id is not null and v_invitation.invited_auth_user_id <> v_uid then
-    raise exception 'Undangan ini sudah terikat ke akun lain. Hubungi Owner untuk bantuan.';
+  if v_invitation.invited_auth_user_id is null or v_invitation.invited_auth_user_id <> v_uid then
+    raise exception 'Undangan belum terikat ke akun pendaftaran ini. Gunakan tautan undangan untuk membuat akun atau hubungi Owner.';
   end if;
 
   v_phone_digits := regexp_replace(p_phone,'[^0-9]','','g');
