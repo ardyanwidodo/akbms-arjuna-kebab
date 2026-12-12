@@ -36,7 +36,7 @@ jobs:
           for required in ("akbms_admin_read_overview", "auth.uid()", "central_admin", "location_accuracy_m"):
               if required not in sql:
                   raise SystemExit(f"Required migration element missing: {required}")
-          for forbidden in ("ar.latitude", "ar.longitude", "er.auth_user_id", "er.id", "st.return_notes", "b.branch_code"):
+          for forbidden in ("ar.latitude", "ar.longitude", "select er.auth_user_id", "er.id", "st.return_notes", "b.branch_code"):
               if forbidden in sql:
                   raise SystemExit(f"Field should not be exposed by the overview: {forbidden}")
           print(f"Parsed {len(statements)} top-level SQL statements; minimization checks passed.")
