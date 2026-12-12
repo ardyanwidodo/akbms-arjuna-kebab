@@ -1,9 +1,75 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Undang Karyawan • AKBMS</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#1b2a20;font:15px system-ui}.wrap{max-width:600px;margin:25px auto;padding:15px}.card{background:white;border:1px solid #e0e8e1;border-radius:18px;padding:22px}.muted{color:#66746a;font-size:13px;line-height:1.5}label{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}input,button{width:100%;padding:12px;border:1px solid #cfd9d0;border-radius:10px;font:inherit}button{background:#176b43;color:white;border:0;font-weight:800;margin-top:15px}.msg{padding:12px;border-radius:10px;background:#edf8f0;color:#176b43;margin-top:12px}.err{background:#fff0ed;color:#9b2c19}.hidden{display:none!important}a{color:#176b43;text-decoration:none}</style></head><body><div class="wrap"><section class="card"><a href="AKBMS_Menu_Utama_Sederhana.html">← Menu Utama</a><h1>Undang Karyawan Baru</h1><p class="muted">Kirim undangan ke email karyawan. Setelah membuka email, karyawan membuat password, mengisi nama dan nomor telepon, lalu mengunggah KTP. Data karyawan otomatis muncul untuk ditetapkan peran dan outlet oleh Owner.</p><div id="msg" class="msg">Memeriksa akses…</div><form id="form" class="hidden"><label>Email karyawan</label><input id="email" type="email" placeholder="nama@email.com" required><button id="send" type="submit">Kirim Undangan</button></form><p class="muted">Masa berlaku tautan mengikuti pengaturan email aktivasi Supabase. Jika tautan kedaluwarsa, Owner atau Admin dapat mengirim ulang undangan.</p></section></div><script>
-(()=>{const URL='https://iaohvzmjlxdwtclqupkf.supabase.co',KEY='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';const $=id=>document.getElementById(id);let sb;
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin">
+<title>Undang Karyawan • AKBMS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#1b2a20;font:15px system-ui}.wrap{max-width:600px;margin:25px auto;padding:15px}.card{background:#fff;border:1px solid #e0e8e1;border-radius:18px;padding:22px}.muted{color:#66746a;font-size:13px;line-height:1.55}label{display:block;font-weight:700;font-size:13px;margin:14px 0 6px}input,button{width:100%;padding:12px;border:1px solid #cfd9d0;border-radius:10px;font:inherit}button{background:#176b43;color:#fff;border:0;font-weight:800;margin-top:12px;cursor:pointer}button.secondary{background:#fff;color:#176b43;border:1px solid #b9d2c0}button:disabled{opacity:.6}.msg{padding:12px;border-radius:10px;background:#edf8f0;color:#176b43;margin-top:12px;line-height:1.5}.err{background:#fff0ed;color:#9b2c19}.hidden{display:none!important}a{color:#176b43;text-decoration:none}.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.actions button{margin-top:8px}.linkbox{padding:10px;background:#f6f8f6;border:1px solid #e0e8e1;border-radius:9px;overflow-wrap:anywhere;font-size:12px}
+</style></head>
+<body><div class="wrap"><section class="card">
+<a href="AKBMS_Menu_Utama_Sederhana.html">← Menu Utama</a>
+<h1>Undang Karyawan Baru</h1>
+<p class="muted">Masukkan nomor WhatsApp calon karyawan. Sistem membuat tautan undangan pribadi yang berlaku 7 hari dan hanya dapat digunakan satu kali. Anda memilih sendiri untuk mengirimkannya melalui WhatsApp atau SMS.</p>
+<div id="msg" class="msg">Memeriksa akses…</div>
+<form id="form" class="hidden">
+<label>Nomor WhatsApp calon karyawan</label>
+<input id="phone" type="tel" maxlength="24" placeholder="081234567890" autocomplete="tel" required>
+<p class="muted">Gunakan nomor Indonesia yang aktif. Pastikan nomor benar sebelum membuat tautan.</p>
+<button id="create" type="submit">Buat Tautan Undangan</button>
+</form>
+<section id="result" class="hidden">
+<p><b>Tautan undangan siap dibagikan.</b></p>
+<p class="muted" id="expiry"></p>
+<div class="linkbox" id="inviteLink"></div>
+<div class="actions">
+<button id="whatsapp" type="button">Kirim via WhatsApp</button>
+<button id="sms" type="button" class="secondary">Kirim via SMS</button>
+</div>
+<button id="copy" type="button" class="secondary">Salin Tautan Undangan</button>
+<button id="newInvite" type="button" class="secondary">Buat Undangan Lain</button>
+<p class="muted">Periksa nomor penerima sebelum mengirim. Jangan bagikan tautan ini ke grup atau orang lain. Membuat undangan baru untuk nomor yang sama akan mencabut undangan sebelumnya yang masih menunggu.</p>
+</section>
+</section></div>
+<script>
+(()=>{'use strict';
+const URL='https://iaohvzmjlxdwtclqupkf.supabase.co',KEY='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';
+const $=id=>document.getElementById(id);let sb,inviteUrl='',invitePhone='';
 function msg(t,e=false){$('msg').textContent=t;$('msg').className='msg'+(e?' err':'')}
-async function init(){sb=window.supabase.createClient(URL,KEY);const {data:{session}}=await sb.auth.getSession();if(!session){msg('Login diperlukan. Silakan masuk melalui halaman login.',true);return}const {data:r,error}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);if(error)throw error;const allowed=(r||[]).some(x=>x.role==='owner'&&!x.branch_id||x.role==='central_admin'&&!x.branch_id);if(!allowed){msg('Akses ditolak. Hanya Owner dan Admin yang dapat mengirim undangan.',true);return}$('form').classList.remove('hidden');msg('Akses diizinkan. Masukkan email calon karyawan.')}
-$('form').addEventListener('submit',async e=>{e.preventDefault();const btn=$('send');btn.disabled=true;btn.textContent='Mengirim…';try{const {data,error}=await sb.functions.invoke('akbms-invite-employee',{body:{email:$('email').value.trim()}});if(error)throw error;if(data?.error)throw new Error(data.error);msg(data.message||'Undangan berhasil dikirim.');$('form').reset()}catch(e){msg('Undangan gagal: '+(e.message||String(e)),true)}finally{btn.disabled=false;btn.textContent='Kirim Undangan'}});
+function normalizePhone(v){let d=String(v||'').replace(/[^0-9]/g,'');if(d.startsWith('0'))d='62'+d.slice(1);if(d.startsWith('8'))d='62'+d;return d}
+async function init(){
+ sb=window.supabase.createClient(URL,KEY);
+ const {data:{session},error}=await sb.auth.getSession();
+ if(error)throw error;
+ if(!session){msg('Login diperlukan. Silakan masuk melalui halaman login.',true);return}
+ const {data:r,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
+ if(re)throw re;
+ const allowed=(r||[]).some(x=>(x.role==='owner'||x.role==='central_admin')&&x.branch_id===null);
+ if(!allowed){msg('Akses ditolak. Hanya Owner dan Admin Pusat yang dapat membuat undangan.',true);return}
+ $('form').classList.remove('hidden');msg('Akses diizinkan. Masukkan nomor WhatsApp calon karyawan.');
+}
+$('form').addEventListener('submit',async e=>{
+ e.preventDefault();const phone=normalizePhone($('phone').value);
+ if(phone.length<9||phone.length>15||!phone.startsWith('62')){msg('Nomor tidak valid. Contoh: 081234567890.',true);return}
+ const b=$('create');b.disabled=true;b.textContent='Membuat tautan…';
+ try{
+  const {data,error}=await sb.functions.invoke('akbms-invite-employee',{body:{phone}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  inviteUrl=data.invite_url;invitePhone=data.phone;
+  if(!inviteUrl||!invitePhone)throw new Error('Respons undangan tidak lengkap. Silakan periksa daftar undangan sebelum mencoba lagi.');
+  $('inviteLink').textContent=inviteUrl;
+  $('expiry').textContent='Berlaku sampai '+new Date(data.expires_at).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short'});
+  $('form').classList.add('hidden');$('result').classList.remove('hidden');
+  msg('Undangan berhasil dibuat. Pilih WhatsApp atau SMS untuk membagikan tautan.');
+ }catch(err){msg('Pembuatan undangan gagal: '+(err.message||String(err)),true)}
+ finally{b.disabled=false;b.textContent='Buat Tautan Undangan'}
+});
+function messageText(){return 'Halo! Anda diundang untuk mendaftar sebagai karyawan Arjuna Kebab melalui sistem AKBMS. Silakan buka tautan pribadi berikut dan selesaikan pendaftaran dalam 7 hari: '+inviteUrl+'\nTautan hanya untuk Anda dan hanya dapat digunakan satu kali.'}
+$('whatsapp').addEventListener('click',()=>{if(inviteUrl)window.location.href='https://wa.me/'+invitePhone+'?text='+encodeURIComponent(messageText())});
+$('sms').addEventListener('click',()=>{if(inviteUrl)window.location.href='sms:'+invitePhone+'?body='+encodeURIComponent(messageText())});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(inviteUrl);msg('Tautan berhasil disalin. Kirim hanya kepada calon karyawan yang dituju.')}catch{msg('Tidak dapat menyalin otomatis. Tekan lama tautan untuk menyalinnya.',true)}});
+$('newInvite').addEventListener('click',()=>{inviteUrl='';invitePhone='';$('result').classList.add('hidden');$('form').classList.remove('hidden');$('phone').value='';msg('Masukkan nomor calon karyawan berikutnya.')});
 init().catch(e=>msg(e.message||String(e),true));
 })();
 </script></body></html>
