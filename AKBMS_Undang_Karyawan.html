@@ -28,6 +28,7 @@
 <button id="sms" type="button" class="secondary">Kirim via SMS</button>
 </div>
 <button id="copy" type="button" class="secondary">Salin Tautan Undangan</button>
+<button id="revoke" type="button" class="secondary">Cabut Tautan Ini</button>
 <button id="newInvite" type="button" class="secondary">Buat Undangan Lain</button>
 <p class="muted">Periksa nomor penerima sebelum mengirim. Jangan bagikan tautan ini ke grup atau orang lain. Membuat undangan baru untuk nomor yang sama akan mencabut undangan sebelumnya yang masih menunggu.</p>
 </section>
@@ -35,7 +36,7 @@
 <script>
 (()=>{'use strict';
 const URL='https://iaohvzmjlxdwtclqupkf.supabase.co',KEY='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';
-const $=id=>document.getElementById(id);let sb,inviteUrl='',invitePhone='';
+const $=id=>document.getElementById(id);let sb,inviteUrl='',invitePhone='',invitationId='';
 function msg(t,e=false){$('msg').textContent=t;$('msg').className='msg'+(e?' err':'')}
 function normalizePhone(v){let d=String(v||'').replace(/[^0-9]/g,'');if(d.startsWith('0'))d='62'+d.slice(1);if(d.startsWith('8'))d='62'+d;return d}
 async function init(){
@@ -56,8 +57,8 @@ $('form').addEventListener('submit',async e=>{
  try{
   const {data,error}=await sb.functions.invoke('akbms-invite-employee',{body:{phone}});
   if(error)throw error;if(data?.error)throw new Error(data.error);
-  inviteUrl=data.invite_url;invitePhone=data.phone;
-  if(!inviteUrl||!invitePhone)throw new Error('Respons undangan tidak lengkap. Silakan periksa daftar undangan sebelum mencoba lagi.');
+  inviteUrl=data.invite_url;invitePhone=data.phone;invitationId=data.invitation_id;
+  if(!inviteUrl||!invitePhone||!invitationId)throw new Error('Respons undangan tidak lengkap. Silakan periksa daftar undangan sebelum mencoba lagi.');
   $('inviteLink').textContent=inviteUrl;
   $('expiry').textContent='Berlaku sampai '+new Date(data.expires_at).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short'});
   $('form').classList.add('hidden');$('result').classList.remove('hidden');
@@ -69,7 +70,18 @@ function messageText(){return 'Halo! Anda diundang untuk mendaftar sebagai karya
 $('whatsapp').addEventListener('click',()=>{if(inviteUrl)window.location.href='https://wa.me/'+invitePhone+'?text='+encodeURIComponent(messageText())});
 $('sms').addEventListener('click',()=>{if(inviteUrl)window.location.href='sms:'+invitePhone+'?body='+encodeURIComponent(messageText())});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(inviteUrl);msg('Tautan berhasil disalin. Kirim hanya kepada calon karyawan yang dituju.')}catch{msg('Tidak dapat menyalin otomatis. Tekan lama tautan untuk menyalinnya.',true)}});
-$('newInvite').addEventListener('click',()=>{inviteUrl='';invitePhone='';$('result').classList.add('hidden');$('form').classList.remove('hidden');$('phone').value='';msg('Masukkan nomor calon karyawan berikutnya.')});
+$('revoke').addEventListener('click',async()=>{
+ if(!invitationId)return;
+ const b=$('revoke');b.disabled=true;b.textContent='Mencabut…';
+ try{
+  const {data,error}=await sb.functions.invoke('akbms-invite-employee',{body:{action:'revoke',invitation_id:invitationId}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  inviteUrl='';msg(data.message||'Undangan dicabut. Tautan tidak dapat digunakan lagi.');
+  $('result').classList.add('hidden');$('form').classList.remove('hidden');
+ }catch(err){msg('Tidak dapat mencabut undangan: '+(err.message||String(err)),true)}
+ finally{b.disabled=false;b.textContent='Cabut Tautan Ini'}
+});
+$('newInvite').addEventListener('click',()=>{inviteUrl='';invitePhone='';invitationId='';$('result').classList.add('hidden');$('form').classList.remove('hidden');$('phone').value='';msg('Masukkan nomor calon karyawan berikutnya.')});
 init().catch(e=>msg(e.message||String(e),true));
 })();
 </script></body></html>
