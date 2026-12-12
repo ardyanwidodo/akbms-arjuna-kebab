@@ -2,9 +2,9 @@
 
 ## Changes
 
-- Adds nullable `pos_transactions.idempotency_key` with a unique partial index. Historical transactions remain unchanged.
+- Adds nullable `pos_transactions.idempotency_key` with a unique partial index and a SHA-256 request-payload hash. Historical transactions remain unchanged. The database rejects reuse of the same key for a different branch, date, payment method, cart, or note.
 - Disables the old five-argument POS RPC and introduces a six-argument version that requires a UUID idempotency key.
-- A retry using the same key, by the same user and outlet, returns the existing transaction ID rather than inserting another transaction or consuming stock again.
+- A retry using the same key and exact canonical payload, by the same user and outlet, returns the existing transaction ID rather than inserting another transaction or consuming stock again. Reusing the key with different request data is rejected.
 - Cash payments require an active outlet and an open cash session.
 - Cash POS writes lock the open `cash_sessions` row with `FOR UPDATE`, the same row locked by `akbms_finish_cash_session`. This serializes a cash sale against cash closing: if POS wins, closing waits and includes the sale; if closing wins, the later POS request sees no open session and is rejected.
 - Non-cash payment methods do not require a cash session.
