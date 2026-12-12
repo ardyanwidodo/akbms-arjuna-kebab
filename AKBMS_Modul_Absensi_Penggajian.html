@@ -26,7 +26,7 @@ async function loadAttendanceSummary(){
  const monday=new Date(firstDay.getTime()-mondayOffset*86400000).toISOString().slice(0,10);
  const nextMonth=new Date(Date.UTC(y,m,1)).toISOString();
  const from=new Date(monday+'T00:00:00+07:00').toISOString();
- const to=new Date(nextMonth).toISOString();
+ const to=new Date(nextMonth+'T00:00:00+07:00').toISOString();
  const ids=[...profileMap.keys()];
  if(!ids.length){$('attendanceSummary').innerHTML='<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';return}
  const [attendanceResult,settingsResult]=await Promise.all([
