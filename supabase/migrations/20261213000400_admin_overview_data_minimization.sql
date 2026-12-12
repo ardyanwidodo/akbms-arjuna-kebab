@@ -40,7 +40,7 @@ begin
           er.email,
           er.position_name,
           er.employment_status,
-          b.branch_name,
+          b.branch_name
         from public.employee_records er
         left join public.branches b on b.id = er.branch_id
         order by er.full_name
@@ -56,7 +56,7 @@ begin
           es.end_time,
           es.notes,
           coalesce(pr.full_name, er.full_name, 'Karyawan') as employee_name,
-          b.branch_name,
+          b.branch_name
         from public.employee_schedules es
         left join public.profiles pr on pr.id = es.employee_user_id
         left join public.employee_records er on er.auth_user_id = es.employee_user_id
@@ -76,7 +76,7 @@ begin
           ar.location_accuracy_m,
           ar.notes,
           coalesce(pr.full_name, er.full_name, 'Karyawan') as employee_name,
-          b.branch_name,
+          b.branch_name
         from public.attendance_records ar
         left join public.profiles pr on pr.id = ar.employee_user_id
         left join public.employee_records er on er.auth_user_id = ar.employee_user_id
@@ -93,7 +93,7 @@ begin
           bi.quantity,
           p.product_name,
           p.unit,
-          b.branch_name,
+          b.branch_name
         from public.branch_inventory bi
         join public.products p on p.id = bi.product_id
         join public.branches b on b.id = bi.branch_id
