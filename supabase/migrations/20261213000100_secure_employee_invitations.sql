@@ -41,7 +41,7 @@ set search_path = public, auth, pg_temp
 as $function$
 declare
   v_id uuid;
-  v_digits text;
+  v_reserved_user uuid;
 begin
   if p_phone is null or p_phone !~ '^62[0-9]{7,13}$' then
     raise exception 'Nomor telepon tidak valid.';
@@ -74,6 +74,20 @@ begin
     raise exception 'Nomor ini sudah tercatat pada data karyawan. Periksa Data Master sebelum membuat akun baru.';
   end if;
 
+  -- Carry forward an account already created for the previous pending invitation.
+  select invited_auth_user_id
+  into v_reserved_user
+  from public.employee_invitations
+  where phone = p_phone and status = 'pending'
+  for update;
+
+  if v_reserved_user is not null and (
+    exists (select 1 from public.employee_records where auth_user_id = v_reserved_user)
+    or exists (select 1 from public.branch_memberships where user_id = v_reserved_user)
+  ) then
+    raise exception 'Akun yang terikat pada undangan lama sudah memiliki penugasan. Periksa Data Master sebelum membuat undangan baru.';
+  end if;
+
   update public.employee_invitations
   set status = 'revoked'
   where phone = p_phone and status = 'pending';
@@ -82,7 +96,7 @@ begin
     email, phone, token_hash, invited_auth_user_id, invited_by,
     status, created_at, expires_at
   ) values (
-    null, p_phone, p_token_hash, null, p_invited_by,
+    null, p_phone, p_token_hash, v_reserved_user, p_invited_by,
     'pending', now(), p_expires_at
   )
   returning id into v_id;
