@@ -198,6 +198,14 @@ begin
     raise exception 'Anda tidak memiliki kewenangan mengubah data karyawan ini.';
   end if;
 
+  -- Employment status is also an access-control signal. Until a dedicated
+  -- deactivation workflow revokes/blocks all operational roles consistently,
+  -- this form must not mark a linked login account inactive.
+  if v_employee.auth_user_id is not null
+     and p_employment_status is distinct from v_employee.employment_status then
+    raise exception 'Status karyawan yang sudah terhubung ke akun login harus diubah melalui proses penonaktifan akses khusus. Perubahan status dari form Data Master diblokir.';
+  end if;
+
   if v_employee.auth_user_id is not null then
     if p_branch_id is distinct from v_employee.branch_id then
       raise exception 'Outlet akun yang sudah terhubung hanya dapat diubah melalui menu Simpan Penugasan.';
