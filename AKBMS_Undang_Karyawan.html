@@ -85,6 +85,7 @@ async function refreshInvitations(){
  const host=$('inviteList');host.textContent='Memuat daftar…';
  const {data,error}=await sb.from('employee_invitations')
   .select('id,phone,status,expires_at,created_at').eq('status','pending')
+  .gt('expires_at',new Date().toISOString())
   .not('phone','is',null).not('token_hash','is',null)
   .order('created_at',{ascending:false}).limit(50);
  if(error){host.textContent='Daftar undangan tidak dapat dimuat: '+error.message;return}
