@@ -1,0 +1,150 @@
+-- Execute as authenticated branch manager for Outlet A.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+set role authenticated;
+
+-- Atomic success: both dates are inserted in one RPC transaction.
+select public.akbms_save_employee_schedules(
+  '10000000-0000-0000-0000-000000000001',
+  '00000000-0000-0000-0000-000000000003',
+  '[
+    {"work_date":"2099-01-01","start_time":"09:00","end_time":"17:00","notes":"Pagi"},
+    {"work_date":"2099-01-02","start_time":"09:00","end_time":"17:00","notes":"Pagi"}
+  ]'::jsonb
+);
+
+do $test$
+declare
+  v_count integer;
+begin
+  select count(*) into v_count
+  from public.employee_schedules
+  where employee_user_id = '00000000-0000-0000-0000-000000000003';
+  if v_count <> 2 then raise exception 'Expected 2 schedules after successful atomic save, got %', v_count; end if;
+end;
+$test$;
+
+-- A batch containing one existing date must fail without inserting its new date.
+do $test$
+begin
+  begin
+    perform public.akbms_save_employee_schedules(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000003',
+      '[
+        {"work_date":"2099-01-01","start_time":"10:00","end_time":"18:00"},
+        {"work_date":"2099-01-03","start_time":"10:00","end_time":"18:00"}
+      ]'::jsonb
+    );
+    raise exception 'EXPECTED_DUPLICATE_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_DUPLICATE_REJECTION' then raise; end if;
+  end;
+
+  if (select count(*) from public.employee_schedules
+      where employee_user_id = '00000000-0000-0000-0000-000000000003') <> 2 then
+    raise exception 'Duplicate batch was not rolled back atomically';
+  end if;
+end;
+$test$;
+
+-- Branch manager A cannot manage Outlet B.
+do $test$
+begin
+  begin
+    perform public.akbms_save_employee_schedules(
+      '10000000-0000-0000-0000-000000000002',
+      '00000000-0000-0000-0000-000000000005',
+      '[{"work_date":"2099-02-01","start_time":"09:00","end_time":"17:00"}]'::jsonb
+    );
+    raise exception 'EXPECTED_SCOPE_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_SCOPE_REJECTION' then raise; end if;
+  end;
+end;
+$test$;
+
+-- A manager cannot schedule an employee whose employee record is inactive.
+do $test$
+begin
+  begin
+    perform public.akbms_save_employee_schedules(
+      '10000000-0000-0000-0000-000000000001',
+      '00000000-0000-0000-0000-000000000004',
+      '[{"work_date":"2099-03-01","start_time":"09:00","end_time":"17:00"}]'::jsonb
+    );
+    raise exception 'EXPECTED_INACTIVE_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_INACTIVE_REJECTION' then raise; end if;
+  end;
+end;
+$test$;
+
+-- Linked employee edits update employee_records and profiles together.
+select public.akbms_update_employee_master(
+  (select id from public.employee_records where auth_user_id = '00000000-0000-0000-0000-000000000003'),
+  'Employee A updated',
+  '081234567890',
+  'employee-a@example.test',
+  'Senior Crew',
+  '10000000-0000-0000-0000-000000000001',
+  'active',
+  'Updated in test'
+);
+
+do $test$
+begin
+  if not exists (
+    select 1 from public.employee_records er
+    join public.profiles p on p.id = er.auth_user_id
+    where er.auth_user_id = '00000000-0000-0000-0000-000000000003'
+      and er.full_name = 'Employee A updated'
+      and p.full_name = 'Employee A updated'
+      and er.phone = '081234567890'
+      and p.phone = '081234567890'
+  ) then
+    raise exception 'Employee record and profile were not synchronized';
+  end if;
+end;
+$test$;
+
+-- A mismatched login email and a linked branch reassignment must be rejected.
+do $test$
+declare
+  v_employee_id uuid;
+begin
+  select id into v_employee_id from public.employee_records
+  where auth_user_id = '00000000-0000-0000-0000-000000000003';
+
+  begin
+    perform public.akbms_update_employee_master(
+      v_employee_id, 'Must Not Save', '081234567890', 'different@example.test',
+      'Crew', '10000000-0000-0000-0000-000000000001', 'active', null
+    );
+    raise exception 'EXPECTED_EMAIL_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_EMAIL_REJECTION' then raise; end if;
+  end;
+
+  begin
+    perform public.akbms_update_employee_master(
+      v_employee_id, 'Must Not Move', '081234567890', 'employee-a@example.test',
+      'Crew', '10000000-0000-0000-0000-000000000002', 'active', null
+    );
+    raise exception 'EXPECTED_BRANCH_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_BRANCH_REJECTION' then raise; end if;
+  end;
+
+  if not exists (
+    select 1 from public.employee_records
+    where id = v_employee_id
+      and full_name = 'Employee A updated'
+      and branch_id = '10000000-0000-0000-0000-000000000001'
+  ) then
+    raise exception 'Rejected employee update changed persisted data';
+  end if;
+end;
+$test$;
+
+reset role;
+select 'schedule-profile-sync tests passed' as result;
