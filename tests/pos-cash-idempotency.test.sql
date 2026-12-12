@@ -157,5 +157,16 @@ select public.akbms_create_pos_transaction(
   null,'dddddddd-dddd-dddd-dddd-dddddddddddd'
 );
 
+
+-- Cash sessions are created by the 03:00 WIB database job, not by direct clients.
+do $test$
+begin
+  if has_table_privilege('authenticated','public.cash_sessions','INSERT')
+     or has_column_privilege('authenticated','public.cash_sessions','status','INSERT') then
+    raise exception 'Authenticated clients must not insert cash sessions directly';
+  end if;
+end;
+$test$;
+
 reset role;
 select 'pos-cash-idempotency tests passed' as result;
