@@ -1,0 +1,46 @@
+name: POS database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*pos_cash_session_idempotency.sql"
+      - "tests/pos-cash-idempotency.*.sql"
+      - ".github/workflows/pos-db-tests.yml"
+  push:
+    branches:
+      - feature/pos-cash-session-idempotency
+    paths:
+      - "supabase/migrations/*pos_cash_session_idempotency.sql"
+      - "tests/pos-cash-idempotency.*.sql"
+      - ".github/workflows/pos-db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create minimal POS schema and fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/pos-cash-idempotency.setup.sql
+      - name: Apply POS migration in disposable PostgreSQL
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000200_pos_cash_session_idempotency.sql
+      - name: Test cash session, idempotency, stock rollback, and non-cash sales
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/pos-cash-idempotency.test.sql
