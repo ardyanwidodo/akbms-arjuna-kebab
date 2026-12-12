@@ -43,13 +43,21 @@ $test$;
 
 reset role;
 
--- KTP object belongs to the invited Auth user. Email is deliberately unconfirmed.
+-- A reserved, unexpired invite can read its own pending invitation and upload
+-- KTP before a profiles row exists. Email remains unconfirmed.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+set role authenticated;
+do $test$
+begin
+  if (select count(*) from public.employee_invitations
+      where invited_auth_user_id=auth.uid()) <> 1 then
+    raise exception 'Reserved candidate cannot read its own pending invitation';
+  end if;
+end;
+$test$;
 insert into storage.objects(bucket_id, name, owner_id) values
   ('employee-ktp', '00000000-0000-0000-0000-000000000002/ktp.pdf',
    '00000000-0000-0000-0000-000000000002');
-
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
-set role authenticated;
 
 -- A valid invitation completes without email_confirmed_at being set.
 select public.akbms_complete_employee_onboarding(
@@ -145,12 +153,18 @@ reset role;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
 set role authenticated;
-insert into storage.objects(bucket_id, name, owner_id) values
-  ('employee-ktp', '00000000-0000-0000-0000-000000000003/ktp.pdf',
-   '00000000-0000-0000-0000-000000000003');
 
+-- An account that is not reserved by a pending invitation cannot upload KTP.
 do $test$
 begin
+  begin
+    insert into storage.objects(bucket_id, name, owner_id) values
+      ('employee-ktp', '00000000-0000-0000-0000-000000000003/ktp.pdf',
+       '00000000-0000-0000-0000-000000000003');
+    raise exception 'EXPECTED_KTP_UPLOAD_DENIAL';
+  exception when insufficient_privilege then null;
+  end;
+
   begin
     perform public.akbms_complete_employee_onboarding(
       'Other User', '081111111111',
@@ -160,6 +174,59 @@ begin
     raise exception 'EXPECTED_ACCOUNT_BINDING_REJECTION';
   exception when others then
     if sqlerrm = 'EXPECTED_ACCOUNT_BINDING_REJECTION' then raise; end if;
+  end;
+end;
+$test$;
+
+reset role;
+
+-- A reserved invitation must not reactivate a profile already marked inactive.
+set role service_role;
+select public.akbms_create_employee_invitation(
+  '6282222222222',
+  encode(extensions.digest(convert_to('invite-token-four-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex'),
+  '00000000-0000-0000-0000-000000000001',
+  now() + interval '6 days'
+);
+update public.employee_invitations
+set invited_auth_user_id = '00000000-0000-0000-0000-000000000004'
+where token_hash = encode(extensions.digest(convert_to('invite-token-four-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex');
+reset role;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+set role authenticated;
+
+do $test$
+begin
+  begin
+    insert into storage.objects(bucket_id, name, owner_id) values
+      ('employee-ktp', '00000000-0000-0000-0000-000000000004/ktp.pdf',
+       '00000000-0000-0000-0000-000000000004');
+    raise exception 'EXPECTED_INACTIVE_KTP_UPLOAD_DENIAL';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$test$;
+
+-- Simulate a pre-existing object to prove the database RPC independently blocks reactivation.
+reset role;
+insert into storage.objects(bucket_id, name, owner_id) values
+  ('employee-ktp', '00000000-0000-0000-0000-000000000004/ktp.pdf',
+   '00000000-0000-0000-0000-000000000004');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', false);
+set role authenticated;
+
+do $test$
+begin
+  begin
+    perform public.akbms_complete_employee_onboarding(
+      'Inactive Orphan', '082222222222',
+      '00000000-0000-0000-0000-000000000004/ktp.pdf',
+      'invite-token-four-01234567890123456789012345678901234567890'
+    );
+    raise exception 'EXPECTED_INACTIVE_PROFILE_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_INACTIVE_PROFILE_REJECTION' then raise; end if;
   end;
 end;
 $test$;
