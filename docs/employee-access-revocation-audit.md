@@ -736,3 +736,61 @@ Observed:
 **Classification:** currently unreferenced / dormant candidate based on the inspected production function catalog, SQL function bodies, trigger map, and repository default-branch search. This is not proof that no external process or unindexed branch references it. Do not drop it or grant it as part of this security project; retain it until full deployment history and all branches/callers are checked.
 
 No production changes were made.
+
+
+## Twelfth-pass authenticated RPC body review: operational, workforce, and finance paths
+
+This pass fetched live production definitions for the shared role helpers and the highest-impact authenticated RPCs in POS, warehouse/branch stock, attendance, cash, expenses, daily sales, payroll, employee assignment, branch creation, and owner reporting. Queries were read-only. Findings describe production definitions, not draft PR implementations.
+
+### Shared authorization helpers: confirmed root cause
+
+The live definitions of all six shared helpers are membership predicates:
+- `is_owner()`: global `owner` membership.
+- `is_global_admin()`: global `owner` or `central_admin` membership.
+- `is_global_manager()`: global `branch_manager` membership.
+- `can_manage_branch(branch)`: Owner, global Manager, or Manager membership on that branch.
+- `is_branch_member(branch)`: global Admin, global Manager, or any membership on that branch.
+- `can_operate_pos_branch(branch)`: global Admin, manager allowed to manage that branch, or `employee` membership on that branch.
+
+None checks that `auth.uid()` has a matching `profiles` row with `is_active IS TRUE`. Many operational RPCs and RLS policies rely on these helpers, making this the highest-leverage shared defect. The replacement must fail closed for NULL UID, missing profile, or inactive profile before evaluating the existing membership semantics. Preserve the existing role matrix; the active-profile predicate must not grant a role.
+
+### Confirmed RPC findings by workflow
+
+| Function / workflow | Live body finding | Required remediation / regression |
+|---|---|---|
+| `akbms_create_pos_transaction(...)` | Checks non-NULL `auth.uid()`, then relies on `can_operate_pos_branch`; no independent active-profile or active-employment check. | Harden shared helper and add active actor guard as defense in depth. Test cashier own branch, unrelated branch, inactive profile with stale membership, cash-session race, duplicate idempotency, and full stock rollback. |
+| `akbms_adjust_warehouse_stock(...)` | Requires Owner or global Manager through helpers; validates movement type, positive quantity, active product, locks warehouse inventory and rejects negative stock. No active-profile check. | Active actor gate; preserve warehouse-only role rule and atomic movement ledger. Test concurrent adjustment and no negative stock. |
+| `akbms_issue_stock_to_branch(...)` / `akbms_return_stock_to_warehouse(...)` | Both rely on `can_manage_branch`; lock relevant stock/transfer rows and validate quantities/status. Neither independently checks active profile. | Active actor gate; test cross-branch UUID, duplicate/closed transfer, partial return, direct-use receipt allocation, and rollback on invalid lines. |
+| `akbms_get_branch_direct_use_stock(...)` | Requires membership or branch-management helper, but no independent active-profile check. | Active actor gate through helpers; test own branch vs unrelated branch and stale membership. |
+| `akbms_record_attendance(...)` | Checks UID, active branch, employee/manager/admin membership, photo ownership in private Storage, optional schedule match, one check-in per Jakarta date, and cashier geofence. No profile-active or employee-status check. | Add active actor and employee-employment checks. Preserve manager/admin attendance behavior and cashier 100m default geofence. Test inactive employee, stale membership, wrong-UID photo, invalid schedule, duplicate check-in, and out-of-radius cashier. |
+| `akbms_finish_cash_session(...)` / `akbms_get_cash_reconciliation(...)` | Require login and branch-manager helper (reconciliation also permits global Admin); finish locks session and calculates cash sales minus approved cash expenses. No active-profile check. | Active actor gate; preserve role semantics. Test cross-branch session ID, non-open session, concurrent close vs cash POS, and calculation boundaries. |
+| `akbms_review_operational_expense(...)` | Requires login and `can_manage_branch(expense.branch_id)`, locks pending expense, validates decision/reason, and records reviewer. No active-profile check. | Active actor gate; test branch boundary, repeated review, rejection reason, and Admin Pusat non-approval unless separately authorized. |
+| `akbms_submit_daily_sales(...)` | Requires login and `can_manage_branch(p_branch_id)`; validates date/menu array, rejects manual ingredient usage, rejects duplicate submitted report, validates payment method and menu quantity. No active-profile check. | Active actor gate; preserve automatic recipe usage and rollback. Test branch boundary, duplicate report, payment validation, and stock shortage rollback. |
+| `akbms_generate_payroll(...)` | Actor branch access uses `can_manage_branch`; staff CTE is sourced from `branch_memberships` with role `employee`, without filtering profile active or employment status. | Active actor gate plus active profile and active employment filter for staff on that branch. Test resigned/inactive staff with stale membership, effective pay settings, weekly incentive, per-day sales bonus, and cross-branch isolation. |
+| `akbms_generate_central_payroll(...)` | Requires Owner helper; central staff CTE uses `branch_manager` and `central_admin` memberships and checks pay settings, but does not filter profile active or employee employment status. | Active Owner gate plus active profile/employment filter for central staff. Test inactive former manager/admin and duplicate payroll period. |
+| `akbms_set_employee_pay(...)` / `akbms_set_central_employee_pay(...)` | Both require Owner; target validation is membership-based. Neither verifies target profile active or employee-record active status. Central pay function's error says “aktif” but query only checks membership role. | Require target profile active and current employment/central assignment. Prevent new pay settings for offboarded users. Preserve historical pay settings and effective dates. |
+| `akbms_set_payroll_status(...)` / `akbms_set_central_payroll_status(...)` | Require Owner helper, lock payroll run, and enforce draft → approved → paid transition. No active-profile check except through helper. | Active Owner gate; preserve transition rules and test cross-run ID, repeated status changes, and payment references. |
+| `akbms_assign_employee(...)` | Directly checks Owner/Manager membership. Its profile upsert sets `is_active=true` on conflict. It rejects existing memberships and linked employee records, but can reactivate an inactive orphan profile. | Add active actor check and reject an existing inactive target profile. Ordinary assignment must never reactivate an offboarded account; only dedicated Owner reactivation may do that. |
+| `akbms_complete_employee_onboarding(...)` | Legacy authenticated self-onboarding checks confirmed email, creates profile with `is_active=true`, employee record, private KTP document, and invitation acceptance. It is not the requested no-email-verification invitation-bound path. | PR #1 must revoke/disable this legacy callable route and prove the new invitation-bound, exact-Auth-user onboarding path is the only registration route. Never let legacy onboarding reactivate a deactivated profile. |
+| `akbms_admin_read_overview()` / `akbms_get_financial_report(...)` | Both derive authorization directly from membership rows rather than active-aware shared helpers. Overview returns employee identifiers and precise attendance GPS fields in the live definition. Financial report directly computes Owner/global Manager/branch Manager booleans. | Add explicit active actor checks. PR #4 draft reduces overview data; retain its minimization and test Admin Pusat vs Manager/employee denial. |
+| `akbms_owner_dashboard(...)` / `akbms_owner_workforce_dashboard(...)` | Owner checks rely on `is_owner()`. Workforce dashboard counts `employee_records.employment_status='active'` but does not additionally require linked profile active. | Harden Owner helper and count linked staff only when both employment and profile are active; define handling of unlinked employee records. |
+| `akbms_create_branch(...)` | Requires Owner or global Manager; validates name/code/GPS/radius and automatically adds the global Manager as branch Manager of the new branch. | Active actor gate. Confirm global Manager branch-creation behavior remains intentional and test branch uniqueness, coordinate bounds, and geofence radius. |
+
+### Compatibility and product observations
+
+1. The active-profile gate must be implemented in shared helpers and direct-membership RPCs. Updating only `can_operate_pos_branch` would leave attendance, reports, payroll, employee assignment, and Owner-only routines with independent membership checks.
+2. Target/staff activity is separate from actor activity. A valid active Owner must not generate new payroll or set new pay for an offboarded employee merely because stale memberships remain. Payroll staff CTEs and pay-setting targets must check profile and employment status.
+3. Assignment and onboarding are potential reactivation routes. Any ordinary assignment or registration path that writes `profiles.is_active=true` must reject an existing inactive profile. Reactivation must be a dedicated audited Owner operation.
+4. The deployed onboarding path does not match the Owner's no-email-verification requirement. The current production legacy function explicitly requires `email_confirmed_at`; PR #1 is still draft and must not be represented as live.
+5. These findings were obtained by fetching function definitions and querying catalog metadata. No production write was required.
+
+### Updated implementation order
+
+1. Implement and test a fail-closed active-profile predicate, then harden all six shared helpers without changing active-user role semantics.
+2. Add explicit active actor checks to RPCs that compute role booleans directly: overview, financial report, attendance, assignment, onboarding, and other Owner/Manager direct-membership routines.
+3. Add active target/staff checks to branch and central payroll generation, pay-setting RPCs, assignment, and onboarding.
+4. Preserve existing row locks, idempotency, atomic stock deductions, cash-session serialization, geofence, recipe usage, and payroll formula behavior.
+5. Test all four roles across at least two branches, plus inactive/missing-profile actors with stale membership, inactive target employees, and old JWTs.
+6. Validate combined behavior with draft PRs #1–#4 in a Supabase staging project before production deployment.
+
+**Scope:** This twelfth-pass review was read-only. No production SQL, grants, functions, policies, Auth users, sessions, cron jobs, or application data were modified.
