@@ -390,3 +390,55 @@ Before enabling offboarding in production:
 6. Merge/deploy PR #3 before relying on its linked-account edit protections; merge/deploy PR #1 only after the full invitation-bound no-email-verification flow passes staging end-to-end tests.
 7. Preserve all historical records and private objects. Do not delete profiles, Auth users, attendance, schedules, payroll, POS, cash, stock, or KTP evidence.
 
+
+
+## Seventh-pass session revocation and Supabase Security Advisor review
+
+This pass checked current Supabase session documentation, the project's live Security Advisor output, and the live RLS definitions for the critical identity tables. It was read-only.
+
+### Auth session revocation is not the same as immediate JWT invalidation
+
+Supabase documents that:
+- A session has an access-token JWT and a refresh token.
+- The JWT contains a `session_id` claim corresponding to `auth.sessions.id`.
+- Access tokens are short-lived but remain self-contained JWTs; removing/revoking a refresh session does not automatically make every already-issued JWT disappear from every verifier.
+- For stronger guarantees after sign-out/revocation, sensitive operations can validate that the JWT's `session_id` still exists in `auth.sessions`.
+
+Therefore the offboarding sequence must not promise instant global JWT invalidation merely because the Auth user is banned or refresh sessions are revoked. The database-side active-profile and membership gates are the primary immediate authorization barrier. For high-risk operations (POS writes, attendance writes, payroll, stock adjustments, assignment, invitation administration, and private document access), consider a shared `akbms_session_is_active()` check that validates both the active profile and the JWT session row. Test this with actual signed JWTs, including expired/missing session rows, before adopting it broadly.
+
+The product should keep access-token expiry within the supported secure range and avoid extremely short values that cause refresh/network instability. Supabase's current session guide describes 1 hour as the usual default and advises against values below 5 minutes for most apps. Do not change production Auth settings as part of this audit.
+
+### Live Security Advisor finding
+
+The live Supabase Security Advisor reports **29 authenticated-executable SECURITY DEFINER functions** as a warning. The warning is a useful inventory signal, not proof that all 29 functions are exploitable or that all should be revoked: many are intentional application RPC endpoints. The correct remediation is function-by-function:
+- Keep intentionally callable application RPCs only when they authenticate the actor internally, fail closed for inactive profiles, validate branch/role/target scope, and have a deliberate EXECUTE grant.
+- Keep internal actor-ID RPCs service-role-only and reachable only through Edge Functions that validate the bearer token with `auth.getUser()` and derive the actor ID server-side.
+- Revoke EXECUTE from `PUBLIC`/anon for every function that is not intended as an API endpoint; explicitly grant only the intended role.
+- Ensure every SECURITY DEFINER function uses a fixed safe `search_path`, and do not assume RLS applies inside it.
+- Re-run Security Advisor after changes and review each remaining warning against an explicit allowlist and test.
+
+The warning inventory includes business RPCs such as POS, cash, payroll, attendance, reporting, employee assignment/onboarding, and stock operations. Do not bulk-revoke all 29: doing so could break core operations. Instead add a version-controlled RPC authorization inventory listing function signature, intended caller roles, active-profile enforcement, branch scope, and grant target.
+
+### Critical live RLS definitions reconfirmed
+
+The live policy definitions still include direct self-identity branches:
+- Attendance SELECT permits `employee_user_id = auth.uid()`.
+- Membership SELECT permits `user_id = auth.uid()`.
+- Invitation SELECT permits `invited_auth_user_id = auth.uid()`.
+- Schedule SELECT permits `employee_user_id = auth.uid()`.
+- Payroll item SELECT permits `employee_user_id = auth.uid()`.
+- Payroll run SELECT permits access through an owned payroll item.
+- Profile SELECT permits `id = auth.uid()`.
+These must be made active-profile-aware, with an explicit decision that offboarded users lose broad self-service access while active authorized management retains historical oversight. The current policies do not yet express that distinction directly.
+
+### Additional acceptance criteria
+
+- An offboarded user's still-unexpired JWT is denied by database profile/membership gates immediately after the offboarding transaction commits.
+- High-risk RPCs additionally reject a missing/revoked `session_id` when strict session validation is enabled.
+- Auth ban/session revocation happens only after DB commit; retrying the Auth step is idempotent.
+- A failure in Auth revocation does not restore or retain application privileges because the database profile/membership gates already deny access.
+- All 29 Security Advisor findings are individually classified as intentional application RPC or internal function; no blind mass-revoke.
+- RLS self-read policies and Storage own-folder policies reject inactive profiles, while authorized active management retains historical access.
+- Security Advisor is re-run after the eventual staging migration and the resulting remaining warnings are documented.
+
+Supabase documentation reviewed: https://supabase.com/docs/guides/auth/sessions and https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable.
