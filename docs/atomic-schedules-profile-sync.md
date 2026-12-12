@@ -37,7 +37,7 @@ This change addresses two data-integrity problems:
 - Owner can create a one-day schedule for an employee assigned to the selected active branch.
 - A branch manager can schedule only for a branch within their management scope.
 - A user without branch-management authority is rejected by the RPC even if they call it directly.
-- A user cannot schedule an employee who is not assigned to that branch.
+- A user cannot schedule an employee who is not assigned to that branch or whose employee record is inactive.
 - Inactive or missing branches are rejected.
 - A daily schedule is saved as one row.
 - A weekly period with more than 365 matching dates is saved in one transaction.
