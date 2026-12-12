@@ -333,3 +333,60 @@ Only the controlled server-side RPC should INSERT audit events. No authenticated
 - Target Owner, last active Owner, missing profile, unlinked employee, and invalid status all fail closed.
 - Database commit succeeds before Auth ban is attempted; retrying Auth ban is idempotent and does not duplicate offboarding audit events.
 - Audit events cannot be updated or deleted by authenticated users or service-facing app clients.
+
+
+## Sixth-pass live Edge Function and Data Master review
+
+This pass inspected the currently deployed Edge Function source (read-only), the current default-branch Data Master page, the invitation registration page, the atomic assignment RPC definitions, and a fresh aggregate production snapshot. No production writes or deployments were performed.
+
+### Deployed archive function: unsafe two-step offboarding
+
+The active `akbms-archive-employee` v3 implementation currently:
+- Verifies the caller's Auth JWT with `auth.getUser()`.
+- Determines Owner, global Manager, and branch Manager from `branch_memberships` only; it does not require `profiles.is_active=true`.
+- Allows a branch Manager of the employee record's current `branch_id` to archive the employee, in addition to Owner/global Manager. This conflicts with the recommended Owner-only offboarding policy and needs a deliberate business decision before replacement.
+- Bans the Auth user first using a long `ban_duration`, then updates `employee_records` in a separate PostgREST request.
+- Does not set `profiles.is_active=false`, remove any `branch_memberships`, revoke pending invitations, or create an audit event.
+- Can therefore leave a banned user with database memberships and active profile state; if the status update fails after the Auth ban, the two systems diverge. A banned user may also have a still-valid JWT until token/session enforcement and database policy gates independently deny access.
+
+The replacement must be a verified Edge Function calling a single Owner-authorized SECURITY DEFINER transaction for database offboarding, then performing Auth ban/session revocation only after the transaction commits. It must return a distinct partial-success result if the DB transaction committed but Auth ban failed, and allow safe retry without repeating the database transition.
+
+### Current Data Master UI and registration route
+
+- The default-branch `AKBMS_Data_Master.html` contains no reference to `akbms-archive-employee` and no archive/offboard action. The deployed archive Edge Function appears disconnected from this current page.
+- The default-branch edit form still allows the employment-status control to be displayed for linked accounts and submits a direct PostgREST update to `employee_records`. The sensitive-field trigger is expected to block protected linked-account status changes; the UI should not present an action that is guaranteed to fail.
+- The draft PR #3 version of Data Master already improves this: linked-account email/status/branch controls are read-only/disabled and employee master changes go through `akbms_update_employee_master`. This change is not live until the PR is reviewed, merged, and safely deployed.
+- The default-branch `AKBMS_Daftar_Karyawan.html` still implements public self-signup, asks the employee to confirm email, and calls legacy `akbms_complete_employee_onboarding`. This does not match the Owner's latest preference of no email verification. PR #1's invitation-bound flow is still draft; deployed `akbms-invite-employee` v5 remains the old email invitation/reset flow. Do not claim the new flow is live.
+- The current assignment and link Edge Functions verify the caller JWT and derive actor UUID from `auth.getUser()`, then call service-role-only RPCs. Preserve this boundary: never grant those actor-UUID SECURITY DEFINER RPCs to `authenticated` or trust a client-supplied actor ID.
+
+### Assignment/onboarding RPC findings
+
+Read-only inspection of current function definitions found:
+- `akbms_apply_employee_assignment` checks actor role membership but does not check actor profile active state. It rejects non-active employee records and Owner targets, but should also require the target's linked profile to exist and be active. It is service-role-only and its Edge Function caller supplies the authenticated actor ID.
+- `akbms_link_employee_account_atomic` checks Owner membership but not actor profile active state. It upserts a target profile's name without explicitly requiring that any pre-existing profile be active; it should fail closed for inactive profiles rather than silently treating account linking as reactivation.
+- `akbms_assign_employee` checks actor role membership without an active-profile check and uses `INSERT ... ON CONFLICT ... SET is_active=true`. That is an implicit profile reactivation path. Keep this legacy RPC unavailable to ordinary flows or harden it to reject inactive profiles; only the dedicated Owner reactivation transaction may reactivate.
+- `akbms_complete_employee_onboarding` checks for an existing employee record or membership before creating/upserting the profile. It should explicitly reject `profiles.is_active=false` and should be superseded by PR #1's invitation-bound one-time onboarding flow. Never let a former employee self-onboard to reactivate.
+- `akbms_is_global_admin(check_user_id)` still tests only global Owner/Admin membership and must also require an active profile. Keep it service-role-only if it is used as an internal Edge Function authorization helper.
+- Edge Functions `akbms-update-employee-assignment` v7 and `akbms-link-employee-account` v7 are active and retain JWT verification. Their caller identity derivation is sound, but active-profile checks belong in the RPC and relevant authorization helpers as defense in depth.
+
+### Live production aggregate snapshot
+
+The latest read-only aggregate query returned:
+- Exactly **1 global Owner membership**, and that Owner profile is active.
+- **0 inactive profiles**, **0 inactive employee records**, and **0 resigned employee records**.
+- **0 inactive profiles with branch memberships** and **0 active employee records linked to inactive profiles**.
+- **1 active employee record not yet linked to an Auth account**.
+
+This means there is currently only one Owner account in the database. The offboarding workflow must categorically refuse to offboard that Owner; a last-Owner check is still required for future multi-Owner operation and concurrency. Do not test offboarding against the live Owner account.
+
+### Updated release blockers
+
+Before enabling offboarding in production:
+1. Build and test the atomic Owner-only offboarding/reactivation RPCs in an isolated Supabase staging project.
+2. Add active-profile checks to all common role helpers, direct-membership SECDEF functions, invitation/assignment/onboarding functions, direct identity RLS paths, and Storage policies as scoped in earlier passes.
+3. Resolve the role policy explicitly: recommended initial policy is Owner-only offboarding; branch managers may request/flag a resignation but cannot revoke account access themselves.
+4. Replace the legacy archive Edge Function with the verified transaction-first workflow and remove/disable the old path only in a controlled deployment.
+5. Add an explicit Owner-facing archive/reactivation UI with confirmation, reason, target identity, and clear partial-success/retry handling. Do not expose reactivation as a normal assignment edit.
+6. Merge/deploy PR #3 before relying on its linked-account edit protections; merge/deploy PR #1 only after the full invitation-bound no-email-verification flow passes staging end-to-end tests.
+7. Preserve all historical records and private objects. Do not delete profiles, Auth users, attendance, schedules, payroll, POS, cash, stock, or KTP evidence.
+
