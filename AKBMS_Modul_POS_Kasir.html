@@ -34,7 +34,7 @@ function getPosIdempotencyKey(payload){
   const map=JSON.parse(sessionStorage.getItem(storeKey)||'{}');
   if(map[fingerprint])return {key:map[fingerprint],fingerprint,storeKey};
   const key=crypto.randomUUID();map[fingerprint]=key;
-  const keys=Object.keys(map);while(keys.length>8)delete map[keys.shift()];
+  const keys=Object.keys(map);while(keys.length>100)delete map[keys.shift()];
   sessionStorage.setItem(storeKey,JSON.stringify(map));
   return {key,fingerprint,storeKey};
  }catch(e){
