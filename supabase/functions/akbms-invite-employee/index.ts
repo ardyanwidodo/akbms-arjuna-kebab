@@ -66,10 +66,6 @@ Deno.serve(async (req: Request) => {
   if (roleError) return json({ error: "Pemeriksaan hak akses gagal." }, 500);
   if (!allowed) return json({ error: "Hanya Owner atau Admin Pusat yang dapat mengirim undangan." }, 403);
 
-  let phone: string;
-  try { phone = normalizePhone(body?.phone); }
-  catch (e) { return json({ error: (e as Error).message }, 400); }
-
   if (body?.action === "revoke") {
     const invitationId = String(body?.invitation_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(invitationId)) return json({ error: "ID undangan tidak valid." }, 400);
@@ -82,6 +78,10 @@ Deno.serve(async (req: Request) => {
   }
 
   if (body?.action && body.action !== "create") return json({ error: "Aksi tidak dikenal." }, 400);
+
+  let phone: string;
+  try { phone = normalizePhone(body?.phone); }
+  catch (e) { return json({ error: (e as Error).message }, 400); }
 
   const token = randomToken();
   const tokenHash = await sha256(token);
