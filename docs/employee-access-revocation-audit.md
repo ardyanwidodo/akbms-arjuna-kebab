@@ -903,3 +903,40 @@ The draft branch tests have now completed for the invitation-bound Storage and d
 - **PR #3** — head `103e6e53b03b01ca080c34b47fe57947c93057a8`: schedule/profile static validation and PostgreSQL integration tests **passed** after adding RPC-only schedule creation/updates, RPC-only employee updates, and attribution/anti-linking checks on direct unlinked employee inserts.
 
 These are disposable PostgreSQL/static tests, not full Supabase staging or Android/WhatsApp end-to-end tests. The PRs remain draft and unmerged; no production deployment has occurred.
+
+
+## Fourteenth-pass verification: assignment can reactivate an inactive profile
+
+A fresh read-only fetch of the live production definitions confirmed the earlier reactivation concern in the exact body of `public.akbms_assign_employee(uuid,text,text,uuid,text)`:
+
+- The function checks the caller's Owner/Manager membership, target account email confirmation, duplicate memberships, and existing employee-record links.
+- It does **not** reject an existing `profiles` row with `is_active = false`.
+- Its profile write uses `INSERT ... ON CONFLICT (id) DO UPDATE` and explicitly sets `is_active = true` on conflict.
+- Therefore, an inactive profile that has no current branch membership and no employee-record link can be reactivated through ordinary account assignment. This bypasses the intended dedicated Owner reactivation workflow.
+- The live function also checks the target's Auth email but does not independently enforce an active employment record for a pre-existing orphan profile.
+
+The draft PR #3 migration currently changes schedule creation and employee-master synchronization; it does not replace `akbms_assign_employee`. The fix is therefore not covered by the PR #3 tests as they currently stand.
+
+### Required correction before release
+
+1. Change ordinary assignment so it may create a profile only when none exists; if a profile already exists with `is_active = false`, reject and direct the operator to the dedicated Owner-only reactivation workflow.
+2. If an existing active profile is allowed to be assigned, update only the permitted identity fields and preserve `is_active`; never set it to true as a side effect of assignment.
+3. Add a row lock on the target profile (and the target employee record/membership checks) so concurrent assignment and offboarding cannot race.
+4. Add tests for: brand-new Auth user with no profile (allowed); existing active unassigned profile (allowed only under the approved assignment rules); inactive orphan profile (denied); already assigned account (denied); and concurrent offboarding/assignment (one serial outcome, never silent reactivation).
+5. Keep the dedicated reactivation RPC Owner-only, requiring an explicit active branch and role, and audit the exact restored membership.
+
+### Legacy onboarding cross-check
+
+The live `public.akbms_complete_employee_onboarding(text,text,text)` also upserts `profiles.is_active = true`. Its body does not reject an existing inactive profile before the upsert. The draft PR #1 migration is intended to retire the legacy self-onboarding path and replace it with invitation-bound onboarding; verify that the migration revokes the old function's authenticated execution and that no page or Edge Function still calls it before release. The new invitation-bound path must continue to reject inactive profiles while permitting a genuinely new invitee to upload KTP before profile creation.
+
+### Authorization implementation sequence
+
+The safe implementation order is:
+
+1. Add an internal, fail-closed current-actor active-profile predicate or inline equivalent, then apply it to all six shared role helpers. Preserve each helper's current role semantics for active users.
+2. Add active-profile checks to authenticated SECURITY DEFINER RPCs that perform authorization directly rather than through those six helpers; specifically recheck `akbms_assign_employee`, `akbms_complete_employee_onboarding`, `akbms_admin_read_overview`, and `akbms_get_financial_report`.
+3. Apply active-actor conditions to operational RLS and Storage policy branches, while preserving the pending-invitation exception required for pre-profile KTP upload.
+4. Decide explicitly whether deactivated former employees may read historical payroll statements; do not leave broad self-read policies as an accidental exception.
+5. Run disposable PostgreSQL tests and a full Supabase staging suite with old JWTs, every role, multiple branches, invitation onboarding, and concurrent assignment/offboarding before any production migration.
+
+**Verification boundary:** This pass only read production function definitions and the draft PR #3 migration. It did not execute DDL, change grants or policies, edit production rows, revoke sessions, or deploy code.
