@@ -51,7 +51,7 @@ jobs:
           statements = parse_sql(sql)
           if len(statements) < 9:
               raise SystemExit(f"Unexpectedly few SQL statements parsed: {len(statements)}")
-          for required in ("idempotency_key", "idempotency_payload_hash", "extensions.digest", "FOR UPDATE", "cash_sessions", "ON CONFLICT"):
+          for required in ("idempotency_key", "idempotency_payload_hash", "extensions.digest", "for update", "cash_sessions", "on conflict"):
               if required not in sql:
                   raise SystemExit(f"Required POS safeguard missing: {required}")
           print(f"Parsed {len(statements)} top-level SQL statements.")
