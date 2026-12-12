@@ -47,3 +47,25 @@ Schedule a short maintenance window and pause new employee invitations while the
 ## Rollback considerations
 
 Do not simply restore the old open self-registration page or re-enable the old three-argument onboarding RPC. That would reopen the self-registration gap. If this feature must be rolled back, first disable employee onboarding safely and plan a compatible rollback migration.
+
+
+## Additional Storage and reactivation safeguards
+
+The migration also replaces the broad own-folder KTP upload policy. A candidate may upload to the private `employee-ktp` bucket only when:
+- the invitation is still pending and unexpired;
+- that exact invitation is reserved to the current Auth UID;
+- the uploaded object path begins with that UID and the Storage object owner is the same UID;
+- the account has no existing employee record or branch membership; and
+- the account does not have an inactive profile.
+
+This intentionally permits a newly invited Auth user to upload KTP before onboarding creates a profile row. Do not replace it with a blanket “profile must already exist and be active” rule; that would break legitimate first-time registration. The candidate's self-read policy is also limited to the exact pending, unexpired invitation; accepted/revoked/expired invitations are not exposed to the candidate.
+
+The onboarding RPC locks an existing profile row and rejects an inactive profile before any profile upsert. A previously disabled account must be reactivated through a separate, audited Owner workflow, not by creating a new invitation.
+
+Add these staging tests:
+- The exact invited Auth user can read only their pending invitation and upload a KTP before a profile row exists.
+- The same user cannot upload into another UID's folder or claim another object's owner ID.
+- A different authenticated user cannot upload without an invitation reserved to their Auth UID.
+- A revoked or expired invitation cannot authorize KTP upload or invitation self-read.
+- Once onboarding accepts the invitation, the candidate can no longer read the invitation row or upload additional KTP objects under that pending-invite exception.
+- An inactive profile cannot upload KTP or be reactivated through onboarding, even if an invitation is mistakenly reserved to it.
