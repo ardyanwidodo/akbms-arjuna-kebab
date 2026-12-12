@@ -88,9 +88,6 @@ begin
 end;
 $test$;
 
-insert into public.cash_sessions(branch_id,status)
-values ('10000000-0000-0000-0000-000000000001','open');
-
 -- Insufficient stock rolls back the transaction and every related row.
 do $test$
 begin
