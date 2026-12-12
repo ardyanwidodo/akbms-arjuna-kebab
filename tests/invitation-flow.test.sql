@@ -48,10 +48,16 @@ reset role;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 set role authenticated;
 do $test$
+declare
+  v_uid uuid := auth.uid();
+  v_can boolean := public.akbms_can_use_pending_employee_invitation();
+  v_count integer;
 begin
-  if (select count(*) from public.employee_invitations
-      where invited_auth_user_id=auth.uid()) <> 1 then
-    raise exception 'Reserved candidate cannot read its own pending invitation';
+  select count(*) into v_count from public.employee_invitations
+  where invited_auth_user_id=v_uid;
+  raise notice 'invite self-read diagnostic uid=%, helper=%, visible_rows=%',v_uid,v_can,v_count;
+  if v_count <> 1 then
+    raise exception 'Reserved candidate cannot read its own pending invitation (uid %, helper %, visible rows %)',v_uid,v_can,v_count;
   end if;
 end;
 $test$;
