@@ -1,0 +1,62 @@
+name: Schedule and profile validation
+
+on:
+  pull_request:
+    paths:
+      - "AKBMS_Jadwal_Manager.html"
+      - "AKBMS_Data_Master.html"
+      - "supabase/migrations/*atomic_schedules_and_profile_sync.sql"
+      - ".github/workflows/schedule-profile-validation.yml"
+  push:
+    branches:
+      - feature/atomic-schedules-profile-sync
+    paths:
+      - "AKBMS_Jadwal_Manager.html"
+      - "AKBMS_Data_Master.html"
+      - "supabase/migrations/*atomic_schedules_and_profile_sync.sql"
+      - ".github/workflows/schedule-profile-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check inline JavaScript in modified pages
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          for filename in ("AKBMS_Jadwal_Manager.html", "AKBMS_Data_Master.html"):
+              html = Path(filename).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script\s*>", html, re.I | re.S)
+              inline = [script for script in scripts if script.strip()]
+              if not inline:
+                  raise SystemExit(f"No inline JavaScript found in {filename}")
+              out = Path("/tmp") / (filename + ".js")
+              out.write_text(inline[-1], encoding="utf-8")
+              print(f"Extracted {out}")
+          PY
+          node --check /tmp/AKBMS_Jadwal_Manager.html.js
+          node --check /tmp/AKBMS_Data_Master.html.js
+      - name: Parse migration SQL
+        run: |
+          python3 -m pip install --quiet pglast
+          python3 - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          sql = Path("supabase/migrations/20261213000300_atomic_schedules_and_profile_sync.sql").read_text(encoding="utf-8")
+          statements = parse_sql(sql)
+          if len(statements) < 8:
+              raise SystemExit(f"Unexpectedly few SQL statements parsed: {len(statements)}")
+          for required in ("akbms_save_employee_schedules", "akbms_update_employee_master", "can_manage_branch", "pg_advisory_xact_lock"):
+              if required not in sql:
+                  raise SystemExit(f"Required migration element missing: {required}")
+          print(f"Parsed {len(statements)} top-level SQL statements.")
+          PY
