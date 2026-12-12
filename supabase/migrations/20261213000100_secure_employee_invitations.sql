@@ -148,6 +148,7 @@ declare
   v_phone_digits text;
   v_invited_digits text;
   v_hash text;
+  v_profile_active boolean;
 begin
   if v_uid is null then
     raise exception 'Login diperlukan.';
@@ -225,6 +226,15 @@ begin
     raise exception 'Akun ini sudah memiliki akses AKBMS dan tidak dapat dipakai untuk pendaftaran karyawan baru.';
   end if;
 
+  -- Do not let invitation onboarding reactivate a previously disabled profile.
+  select p.is_active into v_profile_active
+  from public.profiles p
+  where p.id = v_uid
+  for update;
+  if found and v_profile_active is not true then
+    raise exception 'Akun ini pernah dinonaktifkan dan tidak dapat didaftarkan ulang. Hubungi Owner.';
+  end if;
+
   if p_ktp_path is null or split_part(p_ktp_path, '/', 1) <> v_uid::text then
     raise exception 'Foto KTP wajib diunggah ke folder privat milik akun.';
   end if;
@@ -279,3 +289,64 @@ revoke all on function public.akbms_complete_employee_onboarding(text, text, tex
   from public, anon;
 grant execute on function public.akbms_complete_employee_onboarding(text, text, text, text)
   to authenticated;
+
+
+-- A new invitee has no profile until onboarding finishes. Permit the exact
+-- reserved, unexpired invitation to read its own pending row and upload its
+-- KTP, but reject inactive/orphaned or already-linked accounts.
+create or replace function public.akbms_can_use_pending_employee_invitation()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select auth.uid() is not null
+    and not exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.is_active is not true
+    )
+    and not exists (
+      select 1 from public.employee_records er
+      where er.auth_user_id = auth.uid()
+    )
+    and not exists (
+      select 1 from public.branch_memberships bm
+      where bm.user_id = auth.uid()
+    )
+    and exists (
+      select 1 from public.employee_invitations i
+      where i.invited_auth_user_id = auth.uid()
+        and i.status = 'pending'
+        and i.expires_at > now()
+    );
+$function$;
+
+revoke all on function public.akbms_can_use_pending_employee_invitation()
+  from public, anon;
+grant execute on function public.akbms_can_use_pending_employee_invitation()
+  to authenticated;
+
+drop policy if exists employee_invitations_owner_admin_read
+  on public.employee_invitations;
+create policy employee_invitations_owner_admin_read
+  on public.employee_invitations
+  for select to authenticated
+  using (
+    public.is_global_admin()
+    or (
+      invited_auth_user_id = auth.uid()
+      and public.akbms_can_use_pending_employee_invitation()
+    )
+  );
+
+drop policy if exists employee_ktp_upload_own on storage.objects;
+drop policy if exists employee_ktp_upload_pending_invite on storage.objects;
+create policy employee_ktp_upload_pending_invite
+  on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'employee-ktp'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and public.akbms_can_use_pending_employee_invitation()
+  );
