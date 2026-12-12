@@ -794,3 +794,101 @@ None checks that `auth.uid()` has a matching `profiles` row with `is_active IS T
 6. Validate combined behavior with draft PRs #1–#4 in a Supabase staging project before production deployment.
 
 **Scope:** This twelfth-pass review was read-only. No production SQL, grants, functions, policies, Auth users, sessions, cron jobs, or application data were modified.
+
+
+## Thirteenth-pass live RLS, direct-DML, and Storage review
+
+This pass queried live `pg_policies`, RLS flags, effective table/column privileges, view options, Storage bucket metadata, and the current invitation/schedule/POS client flows. It also compared the findings against the three relevant draft feature branches. All production queries were read-only.
+
+### RLS inventory and anonymous access
+
+- All **39/39 public tables** have RLS enabled. None currently has `FORCE ROW LEVEL SECURITY`; this is not automatically a vulnerability because table owners and service roles intentionally bypass RLS, but all client paths must remain covered by explicit grants and policies.
+- The live catalog has **52 public policies** and **4 Storage object policies**.
+- No `anon` SELECT, INSERT, UPDATE, or DELETE privilege was found on the public application tables/views examined.
+- Four public reference-data SELECT policies use `USING (true)`: `material_revenue_benchmarks`, `pos_addon_ingredients`, `product_recipes`, and `products`. These policies allow any authenticated account to read the relevant reference data, including an inactive account. They are not anonymous exposure, but should be gated by an active-profile predicate if offboarding is intended to remove all application access.
+- Five reporting views have `security_invoker=true`. No effective SELECT privilege was found for `anon` or `authenticated` on those views, so they are not currently an alternate client read path.
+- Some table reads are granted at column level rather than table level. The relevant application-selected columns on branches, products, POS transactions, employee records, schedules, and profiles remain selectable under their corresponding RLS policies; do not misread a false table-level SELECT check as proof that every column is inaccessible.
+
+### Direct self-identity policy branches requiring active-account handling
+
+The following policy expressions include direct `auth.uid()` comparisons that do not automatically inherit a hardened shared role helper:
+
+| Table / policy | Current direct branch | Required treatment |
+|---|---|---|
+| `attendance_records.attendance_read` | `employee_user_id = auth.uid()` | Require active profile and active employee status for self-read; retain active manager/Admin historical oversight. |
+| `branch_memberships.membership_read` | `user_id = auth.uid()` | Require active profile for self-read; stale memberships must not keep a disabled account visible/authorized. |
+| `employee_schedules.schedule_read` | `employee_user_id = auth.uid()` | Require active profile and active employment for employee self-read; retain branch-manager access. |
+| `payroll_items.payroll_items_select_scope` | `employee_user_id = auth.uid()` | Require active profile for self-read; Owner/authorized manager access remains available for historical payroll. |
+| `payroll_runs.payroll_runs_select_scope` | Subquery finds an item with `employee_user_id = auth.uid()` | Apply the same active-profile gate to the employee-owned branch. |
+| `profiles.profile_read_self_or_admin` | `id = auth.uid()` | Require active profile for self-read. Branch-manager profile lookup must also require an active actor; preserve approved historical staff lookup for active managers. |
+| `employee_invitations.employee_invitations_owner_admin_read` | `invited_auth_user_id = auth.uid()` | This needs a deliberate exception: a newly invited Auth user has no profile until onboarding completes. Allow only the exact bound, unexpired, pending invite, and only when the account is not inactive/already linked. |
+
+The `profile_update_self_or_manager` policy also contains direct self and branch-manager branches. However, the current live privilege state gives `authenticated` no UPDATE table/column privilege on `profiles`, so the policy is dormant for direct PostgREST writes today. Keep that privilege denied; if it is ever granted, the policy must be active-account-aware and column-scoped.
+
+### Storage buckets and exact live policies
+
+Both buckets are private:
+- `attendance-photos`: 8 MiB maximum; JPEG, PNG, WEBP.
+- `employee-ktp`: 5 MiB maximum; JPEG, PNG, WEBP, PDF.
+
+The four live policies are:
+- `attendance_photo_insert_own`: own UID folder only, no active-profile check.
+- `attendance_photo_read_own_or_manager`: own-folder OR global Admin OR manager of the attendance branch. The own-folder OR branch has no active-profile check; the manager branches will inherit active gating only after shared helpers are hardened.
+- `employee_ktp_owner_read`: Owner-only through `is_owner()`; harden the helper, preserve private access.
+- `employee_ktp_upload_own`: any authenticated user can upload to their own UID folder, without a pending invitation check.
+
+**Important onboarding compatibility:** the PR #1 registration page uploads the KTP directly to the private bucket before the onboarding RPC creates a `profiles` row. A blanket “profile must exist and be active” Storage rule would break legitimate new hires. The safe exception is a SECURITY DEFINER predicate that permits upload only when the Auth UID has an exact reserved, unexpired pending invitation, has no existing employee record or branch membership, and does not have an inactive profile. After invitation acceptance, expiry, revocation, or offboarding, upload/read access must stop. Keep KTP and attendance objects private and preserve them as historical evidence.
+
+### Direct DML is a real bypass surface despite RLS
+
+The live effective privilege inventory shows authenticated direct DML on these tables:
+
+| Table | Authenticated direct DML | Current control / issue |
+|---|---|---|
+| `cash_sessions` | INSERT | `cash_session_manager_insert` checks branch management and `opening_cash=0`, but does not bind `status`, opened/closed timestamps, actor IDs, counted/expected cash, or variance. A manager could forge a session/reconciliation row through direct insert. |
+| `employee_schedules` | INSERT, UPDATE, DELETE | `schedule_manager_write` is `FOR ALL`. Direct INSERT/UPDATE can bypass the atomic schedule RPC's active-target, 5,000-row batch, full time/date/note validation and atomicity. The current manager UI still deletes schedules directly. |
+| `employee_records` | INSERT, UPDATE | The sensitive-field trigger blocks account linking and resignation changes, but a direct UPDATE can still change linked employee name/phone without synchronizing `profiles`. The new master-update RPC is not enforceable while table UPDATE remains granted. |
+| `operational_expenses` | INSERT | This is an intentional cashier/employee workflow; its policy forces self-created, pending expenses with no reviewer fields and branch membership. Preserve it, with active-actor gating through the shared helper. |
+| `branches` | INSERT, UPDATE | Direct RLS policy is Owner-only. Manager branch creation is via the dedicated validated RPC. Retain deliberate Owner-only direct policy unless a separately scoped edit flow is introduced. |
+| `business_settings` | INSERT, UPDATE | Policy allows Owner **or global Manager**, while the Data Master UI hides settings from non-Owner users. This is a UI/RLS mismatch: a global Manager can bypass the UI and edit brand/legal identity settings directly. Recommended policy is Owner-only unless the Owner explicitly wants global Managers to manage business identity. |
+| `products` | INSERT, UPDATE | Policy allows Owner/global Manager and the product-management UI exposes this to global Manager. This appears intentional; retain the same role boundary and active-profile gate. |
+
+### Draft PR hardening applied after this review
+
+The following changes have been made only on draft GitHub branches; they have not been merged or deployed:
+
+**PR #2 — POS cash session and idempotency**
+- Revokes authenticated direct INSERT on `cash_sessions`.
+- Drops `cash_session_manager_insert`.
+- Rationale: production already has the scheduled 03:00 WIB automatic opener; the POS client only reads session state and writes sales through the POS RPC. Cash-session creation should not be forged through PostgREST.
+- The disposable test fixture now creates its open session as a privileged scheduled job before granting client access.
+
+**PR #3 — Atomic schedules and employee profile sync**
+- Revokes authenticated INSERT/UPDATE on `employee_schedules`; retains DELETE because the current manager UI deletes individual schedules directly.
+- Replaces the broad `schedule_manager_write FOR ALL` policy with DELETE-only branch-scoped policy. New schedules must go through `akbms_save_employee_schedules`.
+- Revokes authenticated UPDATE on `employee_records`; keeps INSERT for unlinked employee master records and replaces the broad ALL policy with INSERT-only policy. Linked/unlinked edits must go through `akbms_update_employee_master` so validations and profile synchronization cannot be bypassed.
+- These permission changes were added to the migration and the test fixture now models RLS.
+
+**PR #1 — Secure employee invitations**
+- Adds `akbms_can_use_pending_employee_invitation()`, a narrowly scoped SECURITY DEFINER predicate that allows only a reserved, unexpired pending invitation with no existing employee record/membership and no inactive profile.
+- Changes invitation self-read to the same pending-invite exception.
+- Replaces unrestricted own-folder KTP upload with the pending-invite-bound Storage policy.
+- Adds a row lock and explicit inactive-profile rejection before onboarding can upsert a profile, preventing registration from reactivating a disabled orphan account.
+- Adds tests for new-user upload before profile creation, no-invite denial, and inactive-profile denial.
+
+### Validation state of these draft hardening changes
+
+- PR #2 latest head `1641e91b8829d1ffc0cd82cac9b100d527454489`: POS validation and PostgreSQL integration tests passed after the direct cash-session INSERT restriction.
+- PR #3 latest head `da95389869775155cf5d426ce8f5724207558814`: schedule/profile validation and PostgreSQL integration tests passed after direct schedule/employee UPDATE restrictions.
+- PR #1 latest head `bc959fb852d85ff5fe26751dffd29576b2f20f0c`: invitation validation and database tests were still running when this section was written; do not call the new KTP policy tested until both runs complete successfully.
+
+### Remaining release blockers from this pass
+
+1. Finish PR #1 invitation-bound Storage tests and inspect their results.
+2. Decide whether `business_settings` should be Owner-only at RLS level. Current UI behavior strongly indicates yes, but keep this as a separate reviewed policy change rather than silently broadening or narrowing roles.
+3. Add active-profile predicates to direct self-read RLS paths and the four reference-data read policies, with the pending-invitation exception above.
+4. Harden the four attendance/KTP Storage policies without breaking pending-invite onboarding or historical reviewer access.
+5. Add a privilege regression matrix to the staging suite proving each direct table DML grant is intentional and cannot bypass its RPC.
+6. Keep all production changes blocked until a full Supabase staging project is available and all roles are tested across multiple branches.
+
+**Scope:** This thirteenth-pass review and the draft-branch updates were read-only against Supabase production. No production RLS policy, grant, Storage policy, bucket, object, user, session, or business data was changed.
