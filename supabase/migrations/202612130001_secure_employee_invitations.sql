@@ -71,7 +71,11 @@ begin
   end if;
 
   v_phone_digits := regexp_replace(p_phone,'[^0-9]','','g');
+  if left(v_phone_digits,1)='0' then v_phone_digits := '62'||substr(v_phone_digits,2);
+  elsif left(v_phone_digits,1)='8' then v_phone_digits := '62'||v_phone_digits; end if;
   v_invited_digits := regexp_replace(coalesce(v_invitation.phone,''),'[^0-9]','','g');
+  if left(v_invited_digits,1)='0' then v_invited_digits := '62'||substr(v_invited_digits,2);
+  elsif left(v_invited_digits,1)='8' then v_invited_digits := '62'||v_invited_digits; end if;
   if v_phone_digits <> v_invited_digits then
     raise exception 'Nomor telepon tidak sesuai dengan nomor tujuan undangan.';
   end if;
