@@ -37,6 +37,12 @@ begin
       and bm.branch_id = p_branch_id
       and bm.role in ('employee'::public.akbms_role, 'branch_manager'::public.akbms_role)
       and p.is_active = true
+      and not exists (
+        select 1
+        from public.employee_records er
+        where er.auth_user_id = bm.user_id
+          and er.employment_status <> 'active'
+      )
   ) then
     raise exception 'Karyawan tidak memiliki penugasan aktif pada outlet yang dipilih.';
   end if;
