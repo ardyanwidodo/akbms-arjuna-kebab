@@ -1,0 +1,64 @@
+# Employee account deactivation and access-revocation audit
+
+**Status:** design/audit only. No production schema, rows, Auth users, sessions, or deployed functions were changed.
+
+## Executive finding
+
+The production database currently has no observed inactive linked employee with a branch membership. The audit snapshot returned 3 employee records, all with `employment_status = 'active'`; 2 records are linked to Auth users. It also returned zero:
+- inactive employee records whose linked user still has a branch membership;
+- inactive profiles whose user still has a branch membership;
+- active employee records linked to inactive profiles.
+
+This is a small current dataset, not proof that every authorization path is safe.
+
+## Authorization model observed
+
+- `branch_memberships` is the effective role/branch authorization source for the inspected helper functions.
+- `is_owner()`, `is_global_manager()`, `is_global_admin()`, `can_manage_branch()`, `can_operate_pos_branch()`, and `is_branch_member()` inspect memberships; they do not independently require `profiles.is_active = true` or `employee_records.employment_status = 'active'`.
+- `akbms_record_attendance()` also authorizes from membership rows and currently does not check the linked employee record/profile status.
+- The membership table's authenticated write policy is Owner-only. The membership read policy is self, global admin, or branch manager for the branch.
+- Employee record management/read policies rely on the same role helpers.
+- The `profiles` table has no authenticated UPDATE table grant in the inspected ACL (`authenticated=rxtm`), so the profile self-update RLS policy alone does not grant a user the ability to change `is_active` through PostgREST.
+- The employee-record trigger prevents ordinary authenticated writes to sensitive identity/resignation fields. There is no public archive/deactivation RPC in the inspected public schema.
+- The assignment helper `akbms_apply_employee_assignment` is executable by `service_role`, not by `authenticated`; its caller must be authenticated and authorized in the Edge Function before invoking it.
+
+## Design decision
+
+A status flag by itself is not a revocation mechanism. The first database-level revocation boundary must be the removal of the target user's `branch_memberships` in the same transaction that changes the linked employee/profile status.
+
+The future workflow should be one Owner-authorized, server-side operation that:
+1. Derives the actor from a verified JWT in the Edge Function; never trusts a caller-supplied actor UUID.
+2. Locks the employee record and linked profile row to prevent concurrent reassignment/deactivation.
+3. Refuses to deactivate the Owner account, a global Owner membership, or an employee record that is not linked to the requested Auth user.
+4. For an ordinary employee or branch manager, atomically removes all role memberships for that Auth user, sets `profiles.is_active = false`, and sets the employee status to the explicitly selected `inactive` or `resigned` state. A resignation must set `resigned_at` and a bounded optional note.
+5. Preserves historical attendance, POS, payroll, schedules, and audit records. It must not delete Auth users, employee records, financial history, or historical branch assignments.
+6. Cancels any still-pending invitations for the same employee/contact where safe and prevents a deactivated account from being re-linked without an explicit Owner reactivation flow.
+7. Writes an immutable audit event with actor, target employee/user, previous and new status, timestamp, reason, and affected memberships.
+8. Handles future schedules explicitly: preserve history and cancel only future unworked schedules, with a test proving no past schedule/attendance is deleted.
+9. Uses a separate reactivation operation. Reactivation must require an explicit branch and role, verify the employee record is eligible, set profile active, and restore exactly the approved membership—not silently restore old access.
+
+The Edge Function should also revoke/ban active Auth sessions as an additional layer if the supported Supabase Admin Auth operation is verified for this project. Database authorization must remain safe even if an old JWT is still presented: removed membership rows must cause role helpers and RLS policies to deny access immediately.
+
+## Required follow-up audit before implementation
+
+- Inventory every public SECURITY DEFINER function and every Edge Function that reads or writes `branch_memberships`, `profiles`, or `employee_records`.
+- Inspect all RLS policies on operational tables, including attendance, schedules, POS, cash, stock, transfers, expenses, payroll, and reports.
+- Verify that no privileged RPC trusts a caller-supplied actor ID without an independently verified server-side identity check.
+- Check storage policies for attendance photos and employee KTP documents after membership removal; historical private documents must remain private and accessible only to authorized reviewers.
+- Review branch-manager and central-admin semantics separately. This design must not remove global Manager/Admin access by accident.
+- Build disposable PostgreSQL integration tests and Supabase staging tests before proposing a migration.
+
+## Acceptance tests for the eventual implementation
+
+- Owner can deactivate an ordinary employee and a branch manager; non-Owner cannot.
+- Owner cannot deactivate their own account or remove the final Owner membership.
+- A deactivated user with a previously issued JWT cannot read protected branch data, create POS transactions, record attendance, manage schedules, or run payroll.
+- All branch memberships are removed atomically with status changes; injected failures roll back the entire operation.
+- Historical sales, cash, stock, attendance, schedules, payroll, and private documents remain intact.
+- Future schedule cancellation is bounded and auditable.
+- Reactivation restores only the explicitly selected branch and role.
+- Duplicate requests are idempotent and concurrent requests cannot leave a half-deactivated account.
+
+## Production safety
+
+This document records read-only findings from the live Supabase project. No migration has been applied, no production data has been modified, and no live user has been deactivated. Keep implementation in a draft PR until the full function/policy inventory and staging tests pass.
