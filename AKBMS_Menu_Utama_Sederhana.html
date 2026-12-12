@@ -6,26 +6,26 @@
 <title>AKBMS — Arjuna Kebab</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--green:#176b43;--green-dark:#104b30;--bg:#f3f6f3;--card:#fff;--ink:#17231c;--muted:#68766e;--line:#e1e9e2}
+:root{--green:#176b43;--bg:#f4f6f4;--ink:#1b2921;--muted:#718078;--line:#e5eae6}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-button,a{font:inherit}a{text-decoration:none;color:inherit}.layout{min-height:100vh;display:grid;grid-template-columns:230px minmax(0,1fr)}
-.sidebar{background:#fff;border-right:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:20px}
-.brand{display:flex;align-items:center;gap:10px;padding:0 8px}.logo{width:42px;height:42px;border-radius:13px;background:var(--green);color:white;display:grid;place-items:center;font-weight:850}
-.brand strong{display:block;font-size:16px}.brand small{color:var(--muted);font-size:11px}
-.nav{display:grid;gap:6px}.nav a{padding:11px 12px;border-radius:11px;color:#425248;font-weight:650;font-size:13px}.nav a.active,.nav a:hover{background:#eaf4ed;color:var(--green)}
-.side-bottom{margin-top:auto}.logout{width:100%;border:1px solid var(--line);background:white;color:#526057;border-radius:10px;padding:10px;cursor:pointer}
-main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--green)}h1{font-size:25px;margin:4px 0}.sub{color:var(--muted);font-size:13px}.user{background:white;border:1px solid var(--line);padding:9px 12px;border-radius:12px;font-size:12px;color:var(--muted)}
-.welcome{background:linear-gradient(120deg,#155d39,#218354);color:white;border-radius:20px;padding:22px;margin-bottom:20px}.welcome h2{font-size:21px;margin:0 0 5px}.welcome p{margin:0;color:#dceee3;font-size:13px}
-.section-head{display:flex;justify-content:space-between;align-items:end;margin:24px 0 12px}.section-head h2{font-size:17px;margin:0}.section-head span{font-size:12px;color:var(--muted)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;min-height:112px;display:flex;flex-direction:column;transition:.15s}.tile:hover{border-color:#9cc8aa;transform:translateY(-1px);box-shadow:0 8px 20px #183c2410}
-.ico{width:32px;height:32px;border-radius:10px;background:#eaf4ed;color:var(--green);display:grid;place-items:center;font-size:16px;margin-bottom:8px}.tile strong{font-size:13px}.tile small{font-size:11px;color:var(--muted);line-height:1.4;margin-top:4px}
-.quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.quick .tile{min-height:100px}
-.note{margin-top:18px;padding:13px 15px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:12px;line-height:1.5}
-.hidden{display:none!important}.loginbox{max-width:480px;margin:10vh auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:18px}.loginbox h2{margin-top:0}.loginbox a{display:inline-block;margin-top:12px;color:var(--green);font-weight:700}
+a{text-decoration:none;color:inherit}.hidden{display:none!important}
+.layout{min-height:100vh;display:grid;grid-template-columns:210px minmax(0,1fr)}
+.sidebar{background:#fff;border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;align-items:center;gap:9px;padding:4px 8px}.logo{width:34px;height:34px;border-radius:10px;background:var(--green);color:#fff;display:grid;place-items:center;font-weight:800}
+.brand strong{display:block;font-size:14px}.brand small{font-size:10px;color:var(--muted)}
+.nav{display:grid;gap:3px}.nav a{padding:9px 10px;border-radius:9px;color:#46564c;font-size:12px;font-weight:650}.nav a.active,.nav a:hover{background:#edf5ef;color:var(--green)}
+.side-bottom{margin-top:auto}.logout{width:100%;padding:9px;background:#fff;border:1px solid var(--line);border-radius:9px;color:#56645b}
+main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}.eyebrow{font-size:10px;letter-spacing:.08em;font-weight:800;color:var(--green)}h1{font-size:22px;margin:2px 0}.sub{font-size:12px;color:var(--muted)}.user{font-size:11px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:20px;padding:7px 10px;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.section{margin:18px 0}.section h2{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:#829087;margin:0 0 7px 2px}
+.menu-list{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.menu-link{display:flex;align-items:center;gap:11px;min-height:47px;padding:9px 13px;border-bottom:1px solid #edf0ed}
+.menu-link:last-child{border-bottom:0}.menu-link:active{background:#f4f8f4}
+.menu-icon{width:27px;height:27px;flex:0 0 27px;border-radius:8px;background:#edf5ef;color:var(--green);display:grid;place-items:center;font-size:14px}
+.menu-link strong{font-size:13px;font-weight:650}.arrow{margin-left:auto;color:#9aa69e;font-size:17px}
+.loginbox{max-width:430px;margin:12vh auto;padding:24px;background:#fff;border:1px solid var(--line);border-radius:14px}.loginbox h2{margin:0 0 8px}.loginbox a{display:inline-block;margin-top:10px;color:var(--green);font-weight:700}
 .mobilebar{display:none}
-@media(max-width:850px){.layout{display:block}.sidebar{display:none}main{padding:18px 15px 92px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.mobilebar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:5;bottom:0;left:0;right:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}.mobilebar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;color:#65736a;font-size:10px;font-weight:700}.mobilebar a span{font-size:18px}.mobilebar a.active{color:var(--green)}}
-@media(max-width:420px){.tiles{gap:8px}.tile{padding:11px;min-height:102px}.welcome{padding:18px}.top{align-items:flex-start}.user{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:800px){.layout{display:block}.sidebar{display:none}main{padding:17px 13px 82px}.mobilebar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:5;bottom:0;left:0;right:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}.mobilebar a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;color:#65736a;font-size:10px;font-weight:700}.mobilebar a span{font-size:17px}.mobilebar a.active{color:var(--green)}}
 </style>
 </head>
 <body>
@@ -50,31 +50,33 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
   <div class="side-bottom"><button class="logout" id="logoutSide">Keluar</button></div>
  </aside>
  <main id="beranda">
-  <div class="top"><div><div class="eyebrow" id="brandEyebrow">ARJUNA KEBAB</div><h1>Beranda</h1><div class="sub" id="dateText">Ringkasan operasional</div></div><div class="user" id="userText">Memuat akun…</div></div>
-  <section class="welcome"><h2 id="greeting">Selamat datang</h2><p id="roleText">Sistem operasional Arjuna Kebab dalam satu tempat.</p></section>
-  <div class="section-head"><h2>Menu utama</h2><span>Pilih pekerjaan</span></div>
-  <section class="tiles">
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir.html"><div class="ico">▣</div><strong>Kasir / Penjualan</strong><small>Catat transaksi, topping, dan pembayaran.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html"><div class="ico">▤</div><strong>Stok & Gudang</strong><small>Persediaan gudang, pengiriman, dan stok outlet.</small></a>
-   <a class="tile" data-roles="owner" href="AKBMS_Dashboard_Owner.html"><div class="ico">▥</div><strong>Dashboard Owner</strong><small>Pantau omzet, pengeluaran, kas, dan status operasional seluruh outlet.</small></a>
-   <a class="tile" data-roles="owner" href="AKBMS_Modul_Absensi_GEOFENCE.html"><div class="ico">⌖</div><strong>Manajemen Cabang & Karyawan</strong><small>Kelola outlet, penugasan karyawan, dan jadwal kerja.</small></a>
-   <a class="tile" data-roles="manajer_cabang,karyawan" href="AKBMS_Absensi_Karyawan.html"><div class="ico">◷</div><strong>Absensi</strong><small>Check-in dan check-out dengan foto serta GPS.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Jadwal_Manager.html"><div class="ico">▦</div><strong>Jadwal & Shift</strong><small>Buat dan kelola jadwal kerja outlet.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_Penggajian.html"><div class="ico">Rp</div><strong>Absensi & Penggajian</strong><small>Atur gaji harian, insentif mingguan, bonus penjualan, dan rekap gaji.</small></a>
-    <a class="tile" data-roles="owner" href="AKBMS_Penggajian_Pusat.html"><div class="ico">🏢</div><strong>Penggajian Pusat</strong><small>Atur gaji dan rekap penggajian Manager serta Admin Pusat.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Data_Master.html"><div class="ico">♙</div><strong>Tambah Karyawan</strong><small>Daftarkan karyawan tanpa membuat akun login terlebih dahulu.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Pengeluaran.html"><div class="ico">＋</div><strong>Catat Pengeluaran</strong><small>Input biaya outlet; menunggu persetujuan Owner atau Manager.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Modul_Persetujuan_Pengeluaran.html"><div class="ico">✓</div><strong>Persetujuan Pengeluaran</strong><small>Tinjau, setujui, atau tolak pengeluaran sesuai outlet yang dikelola.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Kas_Serah_Terima.html"><div class="ico">◫</div><strong>Kas & Serah Terima</strong><small>Pantau sesi kas, penutupan, dan serah-terima outlet.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Laporan_Keuangan_Aman.html"><div class="ico">▥</div><strong>Laporan Keuangan</strong><small>Omzet, HPP, laba kotor, dan laba bersih.</small></a>
-   <a class="tile" data-roles="admin_pusat" href="AKBMS_Modul_Laporan_Penjualan_Admin.html"><div class="ico">▤</div><strong>Laporan Penjualan</strong><small>Ringkasan penjualan seluruh outlet tanpa HPP dan laba bersih.</small></a>
-   <a class="tile" data-roles="admin_pusat" href="AKBMS_Admin_Monitoring_ReadOnly.html"><div class="ico">◷</div><strong>Monitoring Operasional</strong><small>Lihat karyawan, jadwal, absensi, stok, dan distribusi tanpa mengubah data.</small></a>
-   <a class="tile" data-roles="owner,admin_pusat" href="AKBMS_Undang_Karyawan.html"><div class="ico">✉</div><strong>Undang Karyawan</strong><small>Kirim undangan pendaftaran dan aktivasi akun karyawan.</small></a>
-   <a class="tile" data-roles="owner" href="AKBMS_Data_Master.html#branch"><div class="ico">⌖</div><strong>Tambah Outlet</strong><small>Daftarkan outlet atau gerobak baru.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Data_Master.html#product"><div class="ico">◇</div><strong>Tambah Menu / Produk</strong><small>Daftarkan SKU, satuan, harga jual, dan modal.</small></a>
-  </section>
- </main>
- <nav class="mobilebar">
+  <div class="top"><div><div class="eyebrow" id="brandEyebrow">ARJUNA KEBAB</div><h1>Menu Utama</h1><div class="sub" id="dateText">AKBMS</div></div><div class="user" id="userText">Memuat akun…</div></div>
+  <section class="section"><h2>Operasional</h2><div class="menu-list">
+   <a class="menu-link" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir.html"><span class="menu-icon">▣</span><strong>Kasir / Penjualan</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html"><span class="menu-icon">▤</span><strong>Stok & Gudang</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Kas_Serah_Terima.html"><span class="menu-icon">◫</span><strong>Kas & Serah Terima</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_Pengeluaran.html"><span class="menu-icon">＋</span><strong>Catat Pengeluaran</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,manajer_cabang" href="AKBMS_Modul_Persetujuan_Pengeluaran.html"><span class="menu-icon">✓</span><strong>Persetujuan Pengeluaran</strong><span class="arrow">›</span></a>
+  </div></section>
+  <section class="section"><h2>Manajemen</h2><div class="menu-list">
+   <a class="menu-link" data-roles="owner" href="AKBMS_Dashboard_Owner.html"><span class="menu-icon">▥</span><strong>Dashboard Owner</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner" href="AKBMS_Modul_Absensi_GEOFENCE.html"><span class="menu-icon">⌖</span><strong>Cabang & Karyawan</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,manajer_cabang" href="AKBMS_Jadwal_Manager.html"><span class="menu-icon">▦</span><strong>Jadwal & Shift</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="manajer_cabang,karyawan" href="AKBMS_Absensi_Karyawan.html"><span class="menu-icon">◷</span><strong>Absensi</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_Penggajian.html"><span class="menu-icon">Rp</span><strong>Absensi & Penggajian Outlet</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner" href="AKBMS_Penggajian_Pusat.html"><span class="menu-icon">🏢</span><strong>Penggajian Pusat</strong><span class="arrow">›</span></a>
+  </div></section>
+  <section class="section"><h2>Laporan</h2><div class="menu-list">
+   <a class="menu-link" data-roles="owner,manajer_cabang" href="AKBMS_Laporan_Keuangan_Aman.html"><span class="menu-icon">▥</span><strong>Laporan Keuangan</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="admin_pusat" href="AKBMS_Modul_Laporan_Penjualan_Admin.html"><span class="menu-icon">▤</span><strong>Laporan Penjualan</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="admin_pusat" href="AKBMS_Admin_Monitoring_ReadOnly.html"><span class="menu-icon">◷</span><strong>Monitoring Operasional</strong><span class="arrow">›</span></a>
+  </div></section>
+  <section class="section"><h2>Pengaturan</h2><div class="menu-list">
+   <a class="menu-link" data-roles="owner,admin_pusat" href="AKBMS_Undang_Karyawan.html"><span class="menu-icon">✉</span><strong>Undang Karyawan</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner" href="AKBMS_Data_Master.html#branch"><span class="menu-icon">⌖</span><strong>Tambah Outlet</strong><span class="arrow">›</span></a>
+   <a class="menu-link" data-roles="owner,manajer_cabang" href="AKBMS_Data_Master.html#product"><span class="menu-icon">◇</span><strong>Menu & Produk</strong><span class="arrow">›</span></a>
+  </div></section>
+ </main> <nav class="mobilebar">
   <a class="active" href="#beranda"><span>⌂</span>Beranda</a>
   <a data-roles="owner,admin_pusat,manajer_cabang,karyawan" href="AKBMS_Modul_POS_Kasir.html"><span>▣</span>Kasir</a>
   <a data-roles="owner,manajer_cabang" href="AKBMS_Modul_Gudang_Distribusi_MANUAL.html"><span>▤</span>Stok</a>
