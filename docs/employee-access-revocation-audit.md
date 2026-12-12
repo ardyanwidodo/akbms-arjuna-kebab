@@ -270,3 +270,66 @@ The current self policies permit a former employee to read historical payroll in
 - A deactivated Owner cannot use Storage KTP read or any Owner-only policy even if a stale Owner membership is present.
 - Deactivated users cannot read the four authenticated reference-data tables if the active-account default is adopted; active users retain access.
 - Former employee payroll data remains present and visible to active authorized management; no row deletion or cascading cleanup occurs.
+
+
+## Fifth-pass schema, trigger, and retention review
+
+### Profile deletion is prohibited for offboarding
+
+The current foreign-key catalog shows:
+- `branch_memberships.user_id -> profiles.id` uses `ON DELETE CASCADE`.
+- `attendance_records.employee_user_id -> profiles.id` uses `ON DELETE CASCADE`.
+- `employee_schedules.employee_user_id -> profiles.id` uses `ON DELETE CASCADE`.
+- `payroll_items.employee_user_id -> profiles.id` uses `ON DELETE RESTRICT`.
+- `employee_records.auth_user_id -> auth.users.id` uses `ON DELETE SET NULL`.
+
+Therefore, deleting a `profiles` row would erase membership, attendance, and schedule history, while likely failing if payroll items exist. Offboarding must **retain the profile row** and set `profiles.is_active=false`. Remove only branch membership rows as part of the atomic database operation. Do not delete the Auth user as a data-cleanup shortcut; ban/revoke sessions after the database gate is committed.
+
+### Employee record trigger boundary
+
+The existing `akbms_guard_employee_record_sensitive_fields()` trigger blocks direct authenticated writes to linked Auth identity, resignation fields, and sensitive status transitions. Controlled database workflows run as postgres and Edge Functions use service role. The new offboarding RPC must be a tightly scoped SECURITY DEFINER function with a fixed search_path and explicit authorization; do not weaken or disable this trigger. The existing trigger does not itself establish Owner-only authorization for a new SECURITY DEFINER workflow.
+
+### No existing audit-log table found
+
+A read-only schema search found no existing public audit/access-log/activity table. The offboarding feature therefore needs a dedicated append-only audit table. Proposed minimum fields:
+- generated UUID primary key and server timestamp;
+- actor Auth user UUID (Owner performing the action);
+- target employee record UUID and target Auth user UUID;
+- action enum/text limited to `offboard` and `reactivate`;
+- reason (bounded length; avoid storing sensitive personal/medical details);
+- branch/role snapshot as JSONB for traceability;
+- operation/request correlation UUID for idempotency and support investigations.
+
+Only the controlled server-side RPC should INSERT audit events. No authenticated UPDATE/DELETE privileges or policies should be granted. Active Owner may read audit events through a dedicated, scoped RPC; do not expose the full audit table to all employees. Consider retention and backup requirements before production rollout.
+
+### Safe atomic offboarding transaction design
+
+1. Verify `auth.uid()` exists and the actor has an active profile and active Owner membership. Do not accept an arbitrary actor UUID from a client.
+2. Lock the target employee row and profile row (`FOR UPDATE`) to serialize concurrent offboarding/reactivation.
+3. Resolve the target Auth user from `employee_records.auth_user_id`; reject unlinked records unless a separate record-only termination workflow is designed.
+4. Reject any target that holds an Owner membership. Also reject removal of the final active Owner. Use a transaction-scoped advisory lock around the Owner-count/last-Owner check so two concurrent Owner offboarding operations cannot both pass.
+5. Update the employee record to `resigned` (or another explicitly selected terminal status), set `resigned_at`, bounded `resignation_note`, and `updated_at`.
+6. Set `profiles.is_active=false`.
+7. Remove all `branch_memberships` for the target user.
+8. Revoke pending invitations bound to that Auth user, without deleting invitation history. Preserve employee record, profile, schedules, attendance, KTP, payroll, POS attribution, cash/stock history.
+9. Insert the immutable audit row in the same transaction.
+10. Commit. Only after successful commit, ban/revoke the Auth session through the verified Edge Function. If Auth ban fails, the database active-profile checks must already deny all application access; return a clear partial-success state and allow a safe retry of the ban step.
+
+### Reactivation must be a distinct operation
+
+- Owner-only server-side workflow; actor and target rows locked.
+- Require an explicit branch and role, validate branch active, validate employee record and identity.
+- Reactivate profile, employee status, and only the explicitly selected membership in one transaction; write an audit event.
+- Do not restore all old memberships automatically.
+- Only after the DB transaction commits should Auth ban be lifted or the user be allowed to establish a new session.
+- Normal `akbms_assign_employee` and onboarding must reject inactive profiles instead of silently setting them active.
+
+### New schema acceptance tests
+
+- Deleting a profile is never part of offboarding and would be detected as destructive by tests.
+- Offboarding retains profile, employee record, historical schedules, attendance, payroll items/runs, POS, cash, stock, and private storage objects.
+- Only memberships are removed; historical role/branch snapshot is recorded in audit log.
+- Concurrent attempts to offboard the last two Owners cannot leave the system with zero active Owners.
+- Target Owner, last active Owner, missing profile, unlinked employee, and invalid status all fail closed.
+- Database commit succeeds before Auth ban is attempted; retrying Auth ban is idempotent and does not duplicate offboarding audit events.
+- Audit events cannot be updated or deleted by authenticated users or service-facing app clients.
