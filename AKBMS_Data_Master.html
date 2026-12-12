@@ -215,11 +215,11 @@ async function init(){
  const {data:roles,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',uid);
  if(re)throw re;isOwner=(roles||[]).some(x=>x.role==='owner'&&!x.branch_id);isManager=(roles||[]).some(x=>x.role==='branch_manager');isGlobalManager=(roles||[]).some(x=>x.role==='branch_manager'&&!x.branch_id);
  if(!isOwner&&!isManager){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Halaman ini hanya untuk Owner dan Manager. Admin hanya dapat melihat data melalui Monitoring Operasional.';return;}
- if(!isOwner){document.querySelector('.tab[data-tab="settings"]')?.classList.add('hidden');}if(!isOwner&&!isGlobalManager){document.querySelector('.tab[data-tab="product"]')?.classList.add('hidden');}
+ if(!isOwner){document.querySelector('.tab[data-tab="settings"]')?.classList.add('hidden');}if(!isOwner&&!isGlobalManager){document.querySelector('.tab[data-tab="product"]')?.classList.add('hidden');document.querySelector('.tab[data-tab="branch"]')?.classList.add('hidden');}
  $('login').classList.add('hidden');$('app').classList.remove('hidden');const tab=location.hash.slice(1);if(tab)activateTab(tab);await load();await loadSettings();
  }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
 }
-function activateTab(id){if(!['staff','branch','product','settings'].includes(id)||(!isOwner&&id==='settings')||(!isOwner&&!isGlobalManager&&id==='product'))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product','settings'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
+function activateTab(id){if(!['staff','branch','product','settings'].includes(id)||(!isOwner&&id==='settings')||(!isOwner&&!isGlobalManager&&(id==='product'||id==='branch')))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product','settings'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
 $('detailRole').addEventListener('change',()=>{$('detailBranch').options[0].textContent=$('detailRole').value==='central_admin'?'Semua outlet (Admin global)':$('detailRole').value==='branch_manager'?'Semua outlet (Manager global)':'Pilih outlet';});
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{activateTab(btn.dataset.tab);history.replaceState(null,'','#'+btn.dataset.tab);}));
 $('activeStaffBtn').addEventListener('click',()=>{employeeView='active';load();});
