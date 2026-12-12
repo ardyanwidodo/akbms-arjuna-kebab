@@ -6,6 +6,8 @@ This change replaces email-delivered employee invitations with one-time links th
 
 ## Deployment order
 
+Schedule a short maintenance window and pause new employee invitations while the three layers are switched together. The database migration intentionally disables the old open-registration RPC; pending legacy email invitations will no longer complete through the old flow and must be reissued after deployment.
+
 1. Review and apply `supabase/migrations/202612130001_secure_employee_invitations.sql` to the intended Supabase project.
 2. Deploy `supabase/functions/akbms-invite-employee/index.ts` as Edge Function `akbms-invite-employee` with **Verify JWT disabled**. The function handles authentication itself for create/revoke actions by validating the bearer token with Supabase Auth and checking `akbms_is_global_admin`. The public validate action only reveals the destination phone to a caller who already has the high-entropy invitation token.
 3. In Supabase Auth URL Configuration, allow the callback URL `https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Login.html?invite=*` (or an appropriately narrow wildcard covering that exact page and query parameter). Keep the existing Site URL and other required redirect URLs unchanged.
@@ -21,6 +23,7 @@ This change replaces email-delivered employee invitations with one-time links th
 - The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, a verified email, matching phone digits, an unassigned auth account, and a private KTP object owned by that account.
 - Owner/Admin Pusat create and revoke actions are authenticated server-side. UI visibility is not treated as authorization.
 - The messaging action is manual: WhatsApp/SMS opens with a prefilled message; the sender must press Send.
+- The link is a bearer credential, not phone-number OTP verification. Anyone who receives a forwarded link may attempt to use it; instruct the recipient not to share it. A future OTP step would require a configured SMS verification provider and may incur charges.
 
 ## Manual test cases
 
