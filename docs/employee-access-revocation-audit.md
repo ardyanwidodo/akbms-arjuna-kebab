@@ -719,3 +719,20 @@ The four checked database roles (PUBLIC, anon, authenticated, service_role) do n
 5. Re-run the same catalog query after any staging-only changes and compare counts, signatures, and grants before production approval.
 
 **Scope:** This was a read-only production catalog review. No production function, grant, cron job, schema, table, row, Auth account, or session was modified.
+
+
+## Eleventh-pass trace of the unclassified stock-movement helper
+
+The remaining non-trigger SECURITY DEFINER function, `akbms_record_stock_movement(uuid,uuid,text,numeric,text)`, was inspected read-only after the catalog inventory.
+
+Observed:
+- It has no effective EXECUTE grant to PUBLIC, anon, authenticated, or service_role.
+- It is not attached to a table trigger.
+- A search of the other public SQL function definitions found no function body calling it.
+- A search of the repository's default-branch code index found no direct application reference to the function name.
+- Its body checks that `auth.uid()` is non-null and calls `public.can_manage_branch(p_branch_id)`; it validates movement type, positive quantity, active product, records the movement with `created_by = auth.uid()`, updates branch inventory, and rejects a negative resulting stock quantity.
+- The body currently relies on `can_manage_branch` for authorization and does not independently verify the actor's active profile. Because no app-role EXECUTE grant is present, this is not currently a direct authenticated RPC path. If the function is ever re-enabled or invoked through another privileged function, it must receive the same active-profile and branch-scope review first.
+
+**Classification:** currently unreferenced / dormant candidate based on the inspected production function catalog, SQL function bodies, trigger map, and repository default-branch search. This is not proof that no external process or unindexed branch references it. Do not drop it or grant it as part of this security project; retain it until full deployment history and all branches/callers are checked.
+
+No production changes were made.
