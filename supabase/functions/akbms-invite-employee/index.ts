@@ -1,0 +1,93 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+function normalizePhone(value: unknown): string {
+  let digits = String(value ?? "").replace(/[^0-9]/g, "");
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  if (digits.startsWith("8")) digits = "62" + digits;
+  if (digits.length < 9 || digits.length > 15 || !digits.startsWith("62")) {
+    throw new Error("Gunakan nomor WhatsApp Indonesia yang aktif, contoh 081234567890.");
+  }
+  return digits;
+}
+function randomToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !anon || !service) return json({ error: "Konfigurasi server belum lengkap." }, 500);
+
+  let body: any;
+  try { body = await req.json(); } catch { return json({ error: "Permintaan tidak valid." }, 400); }
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+  if (body?.action === "validate") {
+    const token = String(body?.token || "");
+    if (token.length < 40 || token.length > 128) return json({ valid: false, error: "Tautan undangan tidak valid." }, 400);
+    const hash = await sha256(token);
+    const { data, error } = await admin.from("employee_invitations")
+      .select("phone,status,expires_at").eq("token_hash", hash).maybeSingle();
+    if (error) return json({ valid: false, error: "Tidak dapat memeriksa undangan. Coba lagi." }, 500);
+    if (!data || data.status !== "pending" || new Date(data.expires_at).getTime() <= Date.now()) {
+      return json({ valid: false, error: "Undangan tidak berlaku, sudah digunakan, dicabut, atau kedaluwarsa." }, 404);
+    }
+    return json({ valid: true, phone: data.phone });
+  }
+
+  const bearer = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!bearer) return json({ error: "Login Owner/Admin Pusat diperlukan." }, 401);
+  const caller = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + bearer } } });
+  const { data: userData, error: userError } = await caller.auth.getUser();
+  if (userError || !userData.user) return json({ error: "Sesi login tidak valid." }, 401);
+  const { data: allowed, error: roleError } = await admin.rpc("akbms_is_global_admin", { check_user_id: userData.user.id });
+  if (roleError) return json({ error: "Pemeriksaan hak akses gagal." }, 500);
+  if (!allowed) return json({ error: "Hanya Owner atau Admin Pusat yang dapat mengirim undangan." }, 403);
+
+  let phone: string;
+  try { phone = normalizePhone(body?.phone); }
+  catch (e) { return json({ error: (e as Error).message }, 400); }
+
+  const token = randomToken();
+  const tokenHash = await sha256(token);
+  const now = new Date();
+  const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const { error: revokeError } = await admin.from("employee_invitations")
+    .update({ status: "revoked" }).eq("phone", phone).eq("status", "pending");
+  if (revokeError) return json({ error: "Undangan lama tidak dapat diperbarui. Tidak ada undangan baru yang dibuat." }, 500);
+
+  const { error: insertError } = await admin.from("employee_invitations").insert({
+    email: null, phone, token_hash: tokenHash, invited_auth_user_id: null,
+    invited_by: userData.user.id, status: "pending",
+    created_at: now.toISOString(), expires_at: expires.toISOString(), accepted_at: null,
+  });
+  if (insertError) return json({ error: "Gagal menyimpan undangan. " + insertError.message }, 500);
+
+  const inviteUrl = "https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Daftar_Karyawan.html#invite=" + encodeURIComponent(token);
+  return json({
+    success: true, phone, invite_url: inviteUrl, expires_at: expires.toISOString(),
+    message: "Undangan siap dibagikan melalui WhatsApp atau SMS. Tautan berlaku 7 hari dan hanya dapat digunakan sekali.",
+  });
+});
