@@ -599,3 +599,123 @@ Use disposable Auth users and isolated branches only. Never use the one live Own
 7. Obtain explicit Owner approval for the exact migration and Edge Function deployment plan. Apply to staging first; production remains unchanged until separately approved.
 
 **Current release decision:** no production migration or deployment is authorized by this audit. The live project still has one Owner account, so no destructive offboarding test may run against production. The five draft PRs remain unmerged; their code is not live.
+
+
+## Tenth-pass live SECURITY DEFINER catalog and privilege snapshot
+
+A fresh read-only catalog query against the production project enumerated all public SECURITY DEFINER functions, exact signatures, effective EXECUTE access, function-level configuration, trigger attachments, and the relevant pg_cron job. No schema, privilege, function, job, or application data was changed.
+
+### Verified counts and effective grants
+
+| Catalog result | Count / state |
+|---|---:|
+| Public SECURITY DEFINER functions | 43 |
+| Executable by `authenticated` | 29 |
+| Executable by `service_role` | 3 |
+| Not executable by anon/authenticated/service_role (internal/trigger/cron class) | 11 |
+| Effective EXECUTE inherited from PUBLIC | 0 |
+| Functions without a function-level `search_path` setting | 0 |
+| SECURITY DEFINER functions attached to non-internal table triggers | 9 |
+| PUBLIC / anon / authenticated / service_role can CREATE in schema public | No |
+
+The 29 authenticated-callable functions match the previously observed Security Advisor warning count. The warning therefore corresponds to a real, intentional-or-not API surface of 29 functions; it is not a reason to revoke all 29. Every one needs a recorded caller-role decision and a body-level test.
+
+### Exact function inventory by effective caller class
+
+**Authenticated API (29):**
+- `akbms_adjust_warehouse_stock(uuid,text,numeric,text)`
+- `akbms_admin_read_overview()`
+- `akbms_assign_employee(uuid,text,text,uuid,text)`
+- `akbms_complete_employee_onboarding(text,text,text)`
+- `akbms_create_branch(text,text,text,double precision,double precision,integer,boolean,boolean)`
+- `akbms_create_pos_transaction(uuid,date,text,jsonb,text)`
+- `akbms_finish_cash_session(uuid,numeric,text,text)`
+- `akbms_generate_central_payroll(date,date,text)`
+- `akbms_generate_payroll(uuid,date,date,text)`
+- `akbms_get_branch_direct_use_stock(uuid)`
+- `akbms_get_cash_reconciliation(uuid)`
+- `akbms_get_financial_report(date,date,uuid)`
+- `akbms_issue_stock_to_branch(uuid,jsonb,text)`
+- `akbms_owner_dashboard(date,date)`
+- `akbms_owner_workforce_dashboard(date)`
+- `akbms_record_attendance(uuid,text,text,double precision,double precision,double precision,text,uuid)`
+- `akbms_return_stock_to_warehouse(uuid,jsonb,text)`
+- `akbms_review_operational_expense(uuid,text,text)`
+- `akbms_set_central_employee_pay(uuid,numeric,numeric,date)`
+- `akbms_set_central_payroll_status(uuid,text,text)`
+- `akbms_set_employee_pay(uuid,uuid,numeric,numeric,date)`
+- `akbms_set_payroll_status(uuid,text,text)`
+- `akbms_submit_daily_sales(uuid,date,jsonb,jsonb,text)`
+- `can_manage_branch(uuid)`
+- `can_operate_pos_branch(uuid)`
+- `is_branch_member(uuid)`
+- `is_global_admin()`
+- `is_global_manager()`
+- `is_owner()`
+
+**Service-role-only internal API (3):**
+- `akbms_apply_employee_assignment(uuid,uuid,uuid,text)`
+- `akbms_is_global_admin(uuid)`
+- `akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text)`
+
+These three must remain unavailable to anon/authenticated. The two actor-UUID RPCs must continue to be called only by verified Edge Functions deriving actor identity from the JWT, never from a client-supplied actor field.
+
+**No effective EXECUTE for anon, authenticated, or service_role (11):**
+- `akbms_allocate_direct_use_fifo()`
+- `akbms_auto_open_daily_cash_sessions()`
+- `akbms_log_product_recipe_change()`
+- `akbms_pos_addon_rollup()`
+- `akbms_pos_addon_snapshot_cogs()`
+- `akbms_pos_rollup()`
+- `akbms_pos_snapshot_cogs()`
+- `akbms_record_stock_movement(uuid,uuid,text,numeric,text)`
+- `akbms_rollup_daily_sales_cogs()`
+- `akbms_snapshot_item_cogs()`
+- `enforce_attendance_geofence()`
+
+Do not label all 11 as triggers without evidence. Nine are confirmed attached to table triggers (listed below); `akbms_auto_open_daily_cash_sessions()` is invoked by the active cron job; `akbms_record_stock_movement(...)` has no direct trigger attachment in the current catalog result and requires a call-site/dependency trace before final classification.
+
+### Confirmed trigger bindings
+
+Nine SECURITY DEFINER functions are attached to these table triggers:
+- `akbms_allocate_direct_use_fifo()` → `pos_transaction_ingredient_usage`
+- `akbms_log_product_recipe_change()` → `product_recipes`
+- `akbms_pos_addon_rollup()` → `pos_transaction_item_addons`
+- `akbms_pos_addon_snapshot_cogs()` → `pos_transaction_item_addons`
+- `akbms_pos_rollup()` → `pos_transaction_items`
+- `akbms_pos_snapshot_cogs()` → `pos_transaction_items`
+- `akbms_rollup_daily_sales_cogs()` → `daily_sales_items`
+- `akbms_snapshot_item_cogs()` → `daily_sales_items`
+- `enforce_attendance_geofence()` → `attendance_records`
+
+These trigger functions should generally not be granted as direct API RPCs. Their behavior must still be tested through the relevant INSERT/UPDATE operation and trigger rollback paths.
+
+### Cron job verification
+
+The active pg_cron job is:
+- Name: `akbms-auto-open-cash-0300-wib`
+- Schedule: `0 20 * * *` (UTC), corresponding to 03:00 WIB.
+- Command: `select public.akbms_auto_open_daily_cash_sessions();`
+
+This confirms the daily automatic cash-session opening is driven by cron, not a client-callable RPC. Keep the function inaccessible to app roles and validate the job after any future migration without editing the production schedule during this audit.
+
+### search_path assessment: configured, but not yet ideal
+
+All 43 functions have a function-level `search_path`; none is missing it. The current configurations break down as:
+- `search_path=public`: 19 functions.
+- `search_path=public, pg_temp`: 19 functions.
+- `search_path=public, auth`: 1 function.
+- `search_path=public, auth, pg_temp`: 3 functions.
+- `search_path=public, auth, storage`: 1 function.
+
+The four checked database roles (PUBLIC, anon, authenticated, service_role) do not have CREATE privilege on schema `public`, which reduces the ability to plant shadow objects there. However, a non-empty search path is not the strongest configuration. Current Supabase guidance recommends an empty `search_path` for SECURITY DEFINER functions and fully schema-qualified references. Do not mass-rewrite functions: first inspect each body for unqualified table/function/type references, extension objects, and intentional auth/storage calls; then test with a disposable schema-shadowing fixture. Functions that require Supabase schemas should schema-qualify those references and use an explicitly minimal path. A change to search_path can break legitimate trigger, auth, storage, or extension behavior if done mechanically.
+
+### Immediate follow-up priorities
+
+1. Trace `akbms_record_stock_movement(...)` call sites and classify whether it is a helper invoked from a privileged function, an orphan, or a function used by a separate trusted process.
+2. Capture exact function bodies for the remaining authenticated-callable functions and finish the per-signature caller-role / active-profile / branch-scope matrix.
+3. Review the 19 functions using only `search_path=public` for unqualified object resolution and temporary-schema shadowing risk; prioritize the 29 authenticated-callable functions and service-role helpers.
+4. Keep the 9 trigger functions and cron function internal; verify no accidental direct grants or future default-privilege regression.
+5. Re-run the same catalog query after any staging-only changes and compare counts, signatures, and grants before production approval.
+
+**Scope:** This was a read-only production catalog review. No production function, grant, cron job, schema, table, row, Auth account, or session was modified.
