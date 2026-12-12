@@ -20,7 +20,7 @@ Schedule a short maintenance window and pause new employee invitations while the
 - Only the SHA-256 hash is stored in `employee_invitations.token_hash`; the raw token is delivered in the invitation URL.
 - The invitation URL uses a URL fragment on first delivery, so the token is not sent in the initial HTTP request to GitHub Pages.
 - Invitations expire after seven days and can be accepted once. A new invitation to the same phone revokes its prior pending invitation atomically.
-- The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, a confirmed Auth email flag set by the trusted registration Edge Function, matching phone digits, an unassigned auth account, and a private KTP object owned by that account. The registration function creates the Auth user with `email_confirm: true`; the candidate does not receive or need an email verification link. The email address is therefore not independently verified as belonging to the candidate. At account creation, the invitation is atomically reserved to that Auth user ID; the onboarding RPC rejects attempts from a different account.
+- The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, matching phone digits, an unassigned auth account reserved to that exact invitation, and a private KTP object owned by that account. The registration function creates the Auth user with `email_confirm: true`; the candidate does not receive or need an email verification link. This Auth flag is set by the trusted server and does not prove that the candidate owns the mailbox. At account creation, the invitation is reserved to that Auth user ID; the onboarding RPC rejects attempts from a different or unreserved account.
 - Owner/Admin Pusat create and revoke actions are authenticated server-side. UI visibility is not treated as authorization.
 - The messaging action is manual: WhatsApp/SMS opens with a prefilled message; the sender must press Send.
 - The link is a bearer credential, not phone-number OTP verification. Anyone who receives a forwarded link may attempt to use it; instruct the recipient not to share it. A future OTP step would require a configured SMS verification provider and may incur charges.
@@ -33,6 +33,8 @@ Schedule a short maintenance window and pause new employee invitations while the
 - A candidate with a different phone number is rejected by the database RPC.
 - The registration Edge Function creates the account with `email_confirm: true` without sending a verification email, reserves the invitation to that Auth user, and establishes a session; verify that the candidate can proceed immediately.
 - An already assigned account cannot complete onboarding.
+- An account not reserved to the invitation cannot complete onboarding.
+- If the candidate reloads the registration page after account creation, the same browser tab resumes only when the current session belongs to the account reserved by that invitation.
 - A valid invitation can create only one reserved Auth account; only that account can complete onboarding once. A second acceptance attempt fails.
 - The old three-argument `akbms_complete_employee_onboarding` call fails.
 - KTP upload remains private and cannot be read by the candidate after upload through public URLs.
