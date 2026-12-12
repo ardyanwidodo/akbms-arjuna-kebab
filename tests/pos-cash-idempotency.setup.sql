@@ -130,6 +130,10 @@ $function$;
 insert into public.branches(id,is_active)
 values ('10000000-0000-0000-0000-000000000001',true);
 
+-- Simulate the scheduled 03:00 WIB opener as a privileged database job.
+insert into public.cash_sessions(branch_id,status)
+values ('10000000-0000-0000-0000-000000000001','open');
+
 insert into public.products(id,product_name,is_active,product_type,sale_price,unit,inventory_mode,cost_price) values
   ('20000000-0000-0000-0000-000000000001','Menu Test',true,'menu',20000,'Pcs','tracked',10000),
   ('20000000-0000-0000-0000-000000000002','Ingredient Test',true,'ingredient',null,'Pcs','tracked',5000);
