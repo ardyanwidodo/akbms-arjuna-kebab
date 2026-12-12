@@ -483,3 +483,119 @@ Update own-folder insert/read predicates to require the caller's active profile.
 ### Implementation caution
 
 Changing shared helpers affects a wide policy/RPC surface. Build a regression suite before rollout that tests all four roles (Owner, Admin Pusat, Manager Cabang, Employee), inactive and missing profiles, stale memberships, null auth UID, cross-branch access, Storage own-folder operations, and management access to historical data. Do not use production data or the only live Owner account as a destructive test fixture.
+
+
+## Ninth-pass authorization matrix and regression-test plan
+
+This section converts the audit findings into an explicit testable contract. It is still documentation only; it does not change production SQL, policies, Edge Functions, users, sessions, or data.
+
+### Active-account gate: single invariant
+
+For every application authorization decision, the effective actor must satisfy all of the following before role/branch checks are evaluated:
+
+1. `auth.uid()` is non-null.
+2. A `profiles` row exists for that exact Auth UUID.
+3. `profiles.is_active IS TRUE`.
+4. For employee-only workflows, the linked `employee_records` row is active and belongs to that Auth UUID.
+5. For high-risk writes where strict session validation is enabled, the JWT `session_id` must still identify an active row in `auth.sessions`.
+
+A missing profile is not an implicit active account. NULL must fail closed. The profile gate must not itself grant a role; it only permits evaluation of the existing role/branch rules.
+
+### Role and branch authorization regression matrix
+
+The following is the minimum compatibility contract to test before changing the six shared helpers. It describes the existing product intent, not a proposal to expand any role's privileges.
+
+| Actor | Own profile and permitted self-service | Branch-scoped management | Global/central access |
+|---|---|---|---|
+| Owner | Own account only; all owner workflows remain available while active | All branches | Full control |
+| Admin Pusat | Own account only | Only explicitly granted central operational actions; no employee placement/schedule/attendance/stock/distribution management unless a separately authorized workflow says so | Global monitoring/read access; retain current overview/report scope |
+| Manager Cabang | Own account only | Managed branch(es) only; may manage branch operations and add outlets only through the existing authorized flow | No automatic global access |
+| Karyawan/Kasir | Own account, own attendance/schedule/payroll views while active, and POS at assigned placement under current POS/geofence rules | No branch administration | No global access |
+
+Important preservation rules:
+- An active Admin Pusat must not lose the existing global monitoring/report access merely because its operational write permissions are narrower.
+- A Manager Cabang must not gain access to another branch by passing a different branch UUID.
+- An employee must not gain branch-wide read access from having one membership.
+- Inactive or missing-profile actors must fail every row above, even if stale `branch_memberships` rows or an unexpired JWT remain.
+- A helper returning true for an active actor is not sufficient proof that a particular RPC is safe; each RPC must still validate its own action, target, and branch scope.
+
+### Six shared helper test matrix
+
+Run each test directly against each helper with isolated fixtures. For helpers accepting a branch argument, repeat the relevant cases with the actor's assigned branch, a different branch, an inactive branch, and a nonexistent branch.
+
+| Fixture | `is_owner` | `is_global_admin` | `is_global_manager` | `can_manage_branch` | `is_branch_member` | `can_operate_pos_branch` |
+|---|---:|---:|---:|---:|---:|---:|
+| NULL Auth UID | false | false | false | false | false | false |
+| Auth UID, no profile | false | false | false | false | false | false |
+| Inactive profile + stale Owner membership | false | false | false | false | false | false |
+| Inactive profile + stale branch employee membership | false | false | false | false | false | false |
+| Active Owner | true | preserve current Owner semantics | preserve current Owner semantics | true for active branches | true under current global semantics | true |
+| Active Admin Pusat | false | true | false | preserve current existing semantics (expected no branch management unless current helper grants it) | preserve current global-admin read semantics | true only where current POS helper grants central admin |
+| Active global Manager | false | false | true | true for active branches under current semantics | preserve current global-manager semantics | true for manageable branches |
+| Active branch Manager, assigned branch | false | false | false | true | true | true |
+| Active branch Manager, unrelated branch | false | false | false | false | false unless another explicit membership | false |
+| Active employee, assigned branch | false | false | false | false | true | true |
+| Active employee, unrelated branch | false | false | false | false | false | false |
+
+Before implementation, compare every expected cell marked "preserve current semantics" to the exact live function body and current product role rules. If they differ, record the discrepancy and obtain a product decision rather than silently changing role behavior. Test both positive and negative results, and verify EXECUTE grants remain authenticated-only where intended, with anon denied.
+
+### RPC authorization inventory format
+
+For all 43 public SECURITY DEFINER functions, create a version-controlled inventory with one row per exact function signature and these columns:
+
+- Exact schema-qualified signature and return type.
+- SECURITY DEFINER / SECURITY INVOKER and fixed `search_path` status.
+- Intended caller: anon, authenticated Owner, Admin Pusat, Manager Cabang, employee, service_role, trigger/cron only.
+- Whether the function reads or writes operational, financial, identity, or private-document data.
+- Actor identity source (`auth.uid()`, verified Edge Function-derived actor, service_role system context, or none).
+- Active-profile check: actor and, where applicable, target/staff set.
+- Branch/target validation and cross-branch negative test.
+- EXECUTE grants to PUBLIC, anon, authenticated, service_role.
+- RLS bypass implications and explicit internal authorization checks.
+- Test identifier and pass/fail status.
+
+Classification rules:
+- An application RPC callable by authenticated must derive the actor from `auth.uid()`, check active profile, validate role/branch/target, and have an explicit intended grant.
+- A service-role-only RPC with an actor UUID parameter must remain unavailable to authenticated/anon and only be invoked by an Edge Function that verifies the bearer JWT and derives the actor UUID server-side.
+- Trigger/cron-only functions must not accidentally become callable API endpoints.
+- Remove PUBLIC/anon EXECUTE only where not required; do not mass-revoke the 29 advisor-flagged functions.
+- Every SECURITY DEFINER function must have a fixed safe search path and schema-qualified object references where practical.
+
+### RLS and Storage test matrix
+
+For each affected table/policy, test with an active Owner, active Admin Pusat, active Manager Cabang in-scope, active Manager Cabang out-of-scope, active employee, inactive user with stale membership, and a user whose profile row is missing.
+
+At minimum include:
+- Direct self SELECT paths: `profiles`, `branch_memberships`, `attendance_records`, `employee_schedules`, `employee_invitations`, `payroll_items`, and `payroll_runs`.
+- Operational writes: POS, attendance, expenses, stock, transfers, cash sessions, schedules, employee assignment, payroll generation and pay changes.
+- Reference data: preserve active authenticated read behavior only where intentionally public to authenticated users; inactive users must not use it as an application session.
+- Storage: own-folder attendance-photo INSERT and SELECT, KTP own-folder INSERT, Owner KTP SELECT, manager/admin attendance-photo review, wrong-UID folder, and inactive actor with an otherwise matching folder path.
+- Historical records: active authorized management retains branch history; deactivated users do not retain broad self-service access. If former-employee payroll statements are required, expose a separate narrowly scoped read-only path with no access to other employee or branch data.
+
+### Offboarding/reactivation state-transition tests
+
+Use disposable Auth users and isolated branches only. Never use the one live Owner as a fixture.
+
+- Offboard ordinary employee: profile inactive, employee status resigned/inactive, all memberships removed, pending invitations revoked, audit event inserted once.
+- Offboard branch manager: same database transition; no other employee or branch records altered.
+- Attempt by Manager Cabang, Admin Pusat, employee, anon, missing-profile actor, or inactive Owner: rejected.
+- Attempt to offboard any Owner, including the only/final Owner: always rejected.
+- Concurrent offboard requests for the same target: one logical transition and one audit event; retries return the already-completed state.
+- Inject failure before transaction commit: all database changes roll back.
+- Inject Auth ban/session-revocation failure after commit: database authorization remains denied; response reports partial completion and retry only repeats the Auth step.
+- Reactivation: explicit active branch and role required; only that membership is restored; old memberships are not restored implicitly.
+- Normal assignment/onboarding/linking cannot reactivate an inactive profile.
+- Historical attendance, schedules, payroll, POS, cash, stock, employee record, profile, and private Storage objects remain present.
+- Future unworked schedules follow the explicit cancellation rule; past schedules and attendance remain unchanged.
+
+### Safe validation sequence and release gate
+
+1. Freeze the exact production schema/function/policy/grant snapshot into version-controlled review artifacts (no secrets or personal data).
+2. Finish the 43-function signature/grant inventory and map every authenticated callable RPC to one or more tests.
+3. Build disposable PostgreSQL tests for pure SQL transaction logic and Supabase staging tests for Auth JWT/session claims, RLS, Storage, Edge Functions, and browser UI.
+4. Verify all four roles on at least two branches, including cross-branch denials and existing active workflows.
+5. Test PR #1 invitation registration, PR #2 POS retry/cash concurrency, PR #3 schedule/profile changes, and PR #4 admin overview together with the access gates; test integration rather than only isolated PR checks.
+6. Run Security Advisor again and classify each remaining SECURITY DEFINER warning against the reviewed inventory.
+7. Obtain explicit Owner approval for the exact migration and Edge Function deployment plan. Apply to staging first; production remains unchanged until separately approved.
+
+**Current release decision:** no production migration or deployment is authorized by this audit. The live project still has one Owner account, so no destructive offboarding test may run against production. The five draft PRs remain unmerged; their code is not live.
