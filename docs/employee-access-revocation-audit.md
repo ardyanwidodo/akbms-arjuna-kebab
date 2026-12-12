@@ -15,7 +15,12 @@ This is a small current dataset, not proof that every authorization path is safe
 
 - `branch_memberships` is the effective role/branch authorization source for the inspected helper functions.
 - `is_owner()`, `is_global_manager()`, `is_global_admin()`, `can_manage_branch()`, `can_operate_pos_branch()`, and `is_branch_member()` inspect memberships; they do not independently require `profiles.is_active = true` or `employee_records.employment_status = 'active'`.
-- `akbms_record_attendance()` also authorizes from membership rows and currently does not check the linked employee record/profile status.
+- `akbms_record_attendance()` authorizes from membership rows and currently does not check the linked employee record/profile status. Its attendance trigger also uses membership role to exempt Owner/Admin/Manager from geofencing.
+- `can_operate_pos_branch()` grants POS operation to global Admin, branch managers, or branch employees solely through membership helpers; `akbms_create_pos_transaction()` relies on that helper.
+- `is_owner()`, `is_global_manager()`, `is_global_admin()`, `can_manage_branch()`, and `is_branch_member()` are SECURITY DEFINER helpers that read membership rows and do not check `profiles.is_active`.
+- `akbms_generate_payroll()` builds the staff set from branch membership rows. Existing payroll item/run read policies also allow employees to read their own historical payroll rows directly; this historical self-read should be an explicit policy decision after deactivation rather than accidentally left open.
+- `akbms_apply_employee_assignment()` and `akbms_link_employee_account_atomic()` accept actor UUID parameters and are granted to `service_role` (not `authenticated`). The inspected Edge Function paths verify the caller JWT and derive that UUID from `auth.getUser()`; preserve this boundary and never grant these RPCs to authenticated clients.
+- `akbms_assign_employee()` and the legacy `akbms_complete_employee_onboarding()` use `auth.uid()` internally and are granted to `authenticated`; they must be included in regression tests when adding active-account gates or changing onboarding/assignment behavior.
 - The membership table's authenticated write policy is Owner-only. The membership read policy is self, global admin, or branch manager for the branch.
 - Employee record management/read policies rely on the same role helpers.
 - Several operational RLS policies grant direct self-access independent of membership: `attendance_records` SELECT by `employee_user_id = auth.uid()`, `employee_schedules` SELECT by `employee_user_id = auth.uid()`, `payroll_items` SELECT by `employee_user_id = auth.uid()`, `payroll_runs` through the user's payroll item, `profiles` SELECT for self, and `employee_invitations` SELECT for the invited Auth user. These paths need an active-account predicate too; deleting memberships alone is not sufficient to close every self-scoped read.
@@ -70,9 +75,12 @@ The Edge Function should also revoke/ban active Auth sessions as an additional l
 
 ## Acceptance tests for the eventual implementation
 
-- Owner can deactivate an ordinary employee and a branch manager; non-Owner cannot.
+- Owner can deactivate an ordinary employee and a branch manager; non-Owner cannot. Manager cannot deactivate Owner, Admin Pusat, or a global role.
+- A forged actor UUID passed to any actor-parameter SECURITY DEFINER RPC is rejected at the API boundary; only the verified service-role Edge Function path may invoke the RPC.
 - Owner cannot deactivate their own account or remove the final Owner membership.
-- A deactivated user with a previously issued JWT cannot read protected branch data or self-scoped attendance/schedules/payroll/profile/invitation data, upload/read private storage objects, create POS transactions, record attendance, manage schedules, or run payroll.
+- A deactivated user with a previously issued JWT cannot use `is_owner()`, `is_global_admin()`, `is_global_manager()`, `can_manage_branch()`, `is_branch_member()`, or `can_operate_pos_branch()` to retain privileges.
+- A deactivated user with a previously issued JWT cannot read protected branch data or self-scoped attendance/schedules/profile/invitation data, upload/read private storage objects, create POS transactions, record attendance, manage schedules, or participate in new payroll runs.
+- Historical payroll visibility follows an explicit retention policy: either deny it to deactivated users or provide a narrowly scoped former-employee statement route; do not accidentally preserve broad branch or profile access.
 - All branch memberships are removed atomically with status changes; injected failures roll back the entire operation.
 - Historical sales, cash, stock, attendance, schedules, payroll, and private documents remain intact.
 - Future schedule cancellation is bounded and auditable.
