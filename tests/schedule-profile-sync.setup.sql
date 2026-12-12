@@ -193,9 +193,10 @@ insert into public.employee_records(
    '10000000-0000-0000-0000-000000000002', 'active',
    '00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000001');
 
-grant usage on schema public to authenticated;
+grant usage on schema public, auth to authenticated;
 grant all privileges on all tables in schema public to authenticated;
 grant usage on type public.akbms_role to authenticated;
+grant execute on function auth.uid() to authenticated;
 
 
 -- Model the live RLS surface so the migration can verify that RPC-only writes
