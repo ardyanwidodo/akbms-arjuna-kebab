@@ -115,9 +115,9 @@ main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
   const {data:profile}=await sb.from('profiles').select('full_name').eq('id',session.user.id).maybeSingle();
   const {data:identity}=await sb.from('business_settings').select('brand_name,legal_business_name').eq('settings_key','primary').maybeSingle();
   if(identity?.brand_name){$('brandName').textContent=identity.brand_name;$('brandEyebrow').textContent=identity.brand_name.toUpperCase();document.title='AKBMS — '+identity.brand_name;}
-  $('greeting').textContent='Halo, '+(profile?.full_name||session.user.email?.split('@')[0]||'Pengguna');
-  $('userText').textContent=session.user.email||'Akun aktif';
-  $('roleText').textContent=members?.length?'Akses: '+[...new Set(members.map(m=>roleLabel(m.role,m.branch_id)))].join(', '):'Akun aktif';
+  const greeting=$('greeting');if(greeting)greeting.textContent='Halo, '+(profile?.full_name||session.user.email?.split('@')[0]||'Pengguna');
+  $('userText').textContent=profile?.full_name||session.user.email||'Akun aktif';
+  const roleText=$('roleText');if(roleText)roleText.textContent=members?.length?'Akses: '+[...new Set(members.map(m=>roleLabel(m.role,m.branch_id)))].join(', '):'Akun aktif';
   $('dateText').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
 
   document.querySelectorAll('.group').forEach(group=>{const links=[...group.querySelectorAll('[data-roles]')];if(links.length&&links.every(link=>link.classList.contains('hidden')))group.classList.add('hidden')});
