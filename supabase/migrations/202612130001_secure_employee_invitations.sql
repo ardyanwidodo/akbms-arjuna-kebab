@@ -71,7 +71,6 @@ begin
   if not found then raise exception 'Undangan tidak ditemukan atau tidak valid.'; end if;
   if v_invitation.status <> 'pending' then raise exception 'Undangan sudah digunakan atau telah dicabut.'; end if;
   if v_invitation.expires_at <= now() then
-    update public.employee_invitations set status='expired' where id=v_invitation.id;
     raise exception 'Undangan sudah kedaluwarsa. Minta Owner mengirim tautan baru.';
   end if;
 
