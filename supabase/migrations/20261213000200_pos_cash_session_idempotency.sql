@@ -12,7 +12,7 @@ alter table public.pos_transactions
   add constraint pos_transactions_idempotency_payload_hash_format
   check (
     (idempotency_key is null and idempotency_payload_hash is null)
-    or (idempotency_key is not null and idempotency_payload_hash ~ '^[0-9a-f]{64}$')
+    or (idempotency_key is not null and idempotency_payload_hash is not null and idempotency_payload_hash ~ '^[0-9a-f]{64}$')
   );
 
 create unique index if not exists pos_transactions_idempotency_key_uidx
