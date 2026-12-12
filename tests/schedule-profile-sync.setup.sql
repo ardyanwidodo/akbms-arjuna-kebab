@@ -196,3 +196,35 @@ insert into public.employee_records(
 grant usage on schema public to authenticated;
 grant all privileges on all tables in schema public to authenticated;
 grant usage on type public.akbms_role to authenticated;
+
+
+-- Model the live RLS surface so the migration can verify that RPC-only writes
+-- are enforced by grants and policies, not merely by the UI.
+alter table public.employee_records enable row level security;
+alter table public.employee_schedules enable row level security;
+
+create policy employee_records_owner_manager_manage
+  on public.employee_records for all to authenticated
+  using (public.can_manage_branch(branch_id))
+  with check (public.can_manage_branch(branch_id));
+
+create policy employee_records_read_global
+  on public.employee_records for select to authenticated
+  using (public.can_manage_branch(branch_id));
+
+create policy schedule_manager_write
+  on public.employee_schedules for all to authenticated
+  using (public.can_manage_branch(branch_id))
+  with check (
+    public.can_manage_branch(branch_id)
+    and exists (
+      select 1 from public.branch_memberships bm
+      where bm.user_id=employee_schedules.employee_user_id
+        and bm.branch_id=employee_schedules.branch_id
+        and bm.role in ('employee'::public.akbms_role,'branch_manager'::public.akbms_role)
+    )
+  );
+
+create policy schedule_read
+  on public.employee_schedules for select to authenticated
+  using (public.can_manage_branch(branch_id) or employee_user_id=auth.uid());
