@@ -306,4 +306,9 @@ drop policy if exists employee_records_owner_manager_manage on public.employee_r
 create policy employee_records_manager_insert
   on public.employee_records
   for insert to authenticated
-  with check (public.can_manage_branch(branch_id));
+  with check (
+    public.can_manage_branch(branch_id)
+    and created_by = auth.uid()
+    and auth_user_id is null
+    and employment_status in ('active', 'inactive')
+  );
