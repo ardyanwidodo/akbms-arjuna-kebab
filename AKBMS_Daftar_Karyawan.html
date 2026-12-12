@@ -65,7 +65,7 @@ $('signupForm').addEventListener('submit',async e=>{
  if(password.length<8){msg('Password minimal 8 karakter.',true);return}
  const b=$('signupBtn');b.disabled=true;b.textContent='Mendaftarkan…';
  try{
-  const redirect=new URL(location.pathname,location.origin);redirect.searchParams.set('invite',inviteToken);
+  const redirect=new URL('/akbms-arjuna-kebab/AKBMS_Login.html',location.origin);redirect.searchParams.set('invite',inviteToken);
   const {data,error}=await sb.auth.signUp({email,password,options:{data:{full_name:name,phone:$('phone').value},emailRedirectTo:redirect.toString()}});
   if(error)throw error;
   if(data.session){
