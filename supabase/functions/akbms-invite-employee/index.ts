@@ -93,12 +93,38 @@ Deno.serve(async (req: Request) => {
 
     const hash = await sha256(token);
     const { data: invitation, error: inviteError } = await admin.from("employee_invitations")
-      .select("id,phone,status,expires_at").eq("token_hash", hash).maybeSingle();
+      .select("id,phone,status,expires_at,invited_auth_user_id").eq("token_hash", hash).maybeSingle();
     if (inviteError) return json({ error: "Tidak dapat memeriksa undangan. Coba lagi." }, 500);
     if (!invitation || invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
       return json({ error: "Undangan tidak berlaku, sudah digunakan, dicabut, atau kedaluwarsa." }, 404);
     }
     if (normalizePhone(invitation.phone) !== phone) return json({ error: "Nomor telepon tidak sesuai dengan undangan." }, 403);
+
+    const publicClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    if (invitation.invited_auth_user_id) {
+      const { data: reservedUser, error: reservedUserError } =
+        await admin.auth.admin.getUserById(invitation.invited_auth_user_id);
+      if (reservedUserError || !reservedUser.user) {
+        return json({ error: "Akun yang sebelumnya terikat ke undangan tidak ditemukan. Hubungi Owner." }, 409);
+      }
+      if (String(reservedUser.user.email || "").toLowerCase() !== email) {
+        return json({ error: "Undangan ini sudah terikat ke akun yang dibuat sebelumnya. Gunakan email akun dan password yang sama." }, 409);
+      }
+      const { data: signedIn, error: signInError } =
+        await publicClient.auth.signInWithPassword({ email, password });
+      if (signInError || !signedIn.session) {
+        return json({ error: "Akun undangan sudah dibuat. Masukkan password yang sama dengan pendaftaran sebelumnya." }, 401);
+      }
+      return json({
+        success: true,
+        session: {
+          access_token: signedIn.session.access_token,
+          refresh_token: signedIn.session.refresh_token,
+        },
+        message: "Akun undangan sebelumnya ditemukan. Pendaftaran dilanjutkan tanpa membuat akun duplikat.",
+      });
+    }
 
     const { data: created, error: createUserError } = await admin.auth.admin.createUser({
       email, password, email_confirm: true,
@@ -118,8 +144,8 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Undangan sudah dipakai untuk membuat akun lain. Minta Owner menerbitkan undangan baru." }, 409);
     }
 
-    const publicClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: signedIn, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
+    const { data: signedIn, error: signInError } =
+      await publicClient.auth.signInWithPassword({ email, password });
     if (signInError || !signedIn.session) {
       await admin.from("employee_invitations").update({ invited_auth_user_id: null })
         .eq("id", invitation.id).eq("invited_auth_user_id", created.user.id);
