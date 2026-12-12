@@ -1,0 +1,46 @@
+name: Invitation database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*secure_employee_invitations.sql"
+      - "tests/invitation-flow.*.sql"
+      - ".github/workflows/invitation-db-tests.yml"
+  push:
+    branches:
+      - feature/secure-employee-invitations
+    paths:
+      - "supabase/migrations/*secure_employee_invitations.sql"
+      - "tests/invitation-flow.*.sql"
+      - ".github/workflows/invitation-db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create minimal Supabase-compatible schema
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/invitation-flow.setup.sql
+      - name: Apply invitation migration in disposable PostgreSQL
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000100_secure_employee_invitations.sql
+      - name: Test invite rotation, onboarding, replay protection, and account binding
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/invitation-flow.test.sql
