@@ -18,16 +18,36 @@
 <div class="totals"><div class="totalbox"><small>Total porsi menu</small><strong id="totalQty">0</strong></div><div class="totalbox"><small>Total topping</small><strong id="addonQty">0</strong></div><div class="totalbox"><small>Total pembayaran</small><strong id="totalAmount">Rp0</strong></div></div>
 <label for="payment" style="margin-top:18px">Metode pembayaran (berlaku untuk seluruh transaksi)</label><select id="payment"><option value="">Pilih metode pembayaran</option><option>Tunai</option><option>QRIS</option><option>ShopeeFood</option><option>GrabFood</option><option>GoFood</option></select>
 <button id="submit" style="width:100%;margin-top:16px">Simpan transaksi</button>
-<p class="hint">Harga topping: +Beef Rp5.000 dan +Keju Rp3.000 per porsi. Stok dan HPP diproses oleh fungsi database saat transaksi disimpan.</p></section>
+<p class="hint">Harga topping: +Beef Rp5.000 dan +Keju Rp3.000 per porsi. Untuk pembayaran tunai, sesi kas outlet harus terbuka. Stok dan HPP diproses oleh fungsi database saat transaksi disimpan.</p></section>
 <section class="card"><h2>Transaksi terbaru</h2><div id="history" class="history"><p class="muted">Memuat transaksi...</p></div></section>
 </section></main>
 <script>
 const $=id=>document.getElementById(id);
-let sb,user,branches=[],memberships=[],menus=[],addons=[],prices={},branchPrices={};
+let sb,user,branches=[],memberships=[],menus=[],addons=[],prices={},branchPrices={},pendingPosSubmission=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>'Rp'+Number(v||0).toLocaleString('id-ID',{maximumFractionDigits:0});
 function client(){const u=localStorage.getItem('akbms_supabase_url'),k=localStorage.getItem('akbms_supabase_anon_key');return u&&k?window.supabase.createClient(u,k):null}
 function msg(t,isErr=false){$('pageMsg').innerHTML=t?`<div class="msg ${isErr?'err':''}">${esc(t)}</div>`:''}
+function getPosIdempotencyKey(payload){
+ const fingerprint=JSON.stringify(payload),storeKey='akbms_pos_pending_'+user.id;
+ try{
+  const map=JSON.parse(sessionStorage.getItem(storeKey)||'{}');
+  if(map[fingerprint])return {key:map[fingerprint],fingerprint,storeKey};
+  const key=crypto.randomUUID();map[fingerprint]=key;
+  const keys=Object.keys(map);while(keys.length>100)delete map[keys.shift()];
+  sessionStorage.setItem(storeKey,JSON.stringify(map));
+  return {key,fingerprint,storeKey};
+ }catch(e){
+  if(pendingPosSubmission?.fingerprint===fingerprint)return {...pendingPosSubmission};
+  pendingPosSubmission={key:crypto.randomUUID(),fingerprint,storeKey:null};
+  return {...pendingPosSubmission};
+ }
+}
+function clearPosIdempotencyKey(entry){
+ if(!entry)return;
+ if(entry.storeKey){try{const map=JSON.parse(sessionStorage.getItem(entry.storeKey)||'{}');delete map[entry.fingerprint];sessionStorage.setItem(entry.storeKey,JSON.stringify(map))}catch(e){}}
+ if(pendingPosSubmission?.fingerprint===entry.fingerprint)pendingPosSubmission=null;
+}
 function price(id){return Number(branchPrices[id]??prices[id]??0)}
 function menuRows(){return [...document.querySelectorAll('[data-menu-row]')]}
 function addMenuRow(){const row=document.createElement('div');row.className='menu-card';row.dataset.menuRow='1';row.innerHTML=`
@@ -67,9 +87,22 @@ $('login').classList.add('hidden');$('app').classList.remove('hidden');$('txDate
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();const {data,error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error){$('loginMsg').textContent=error.message;return}try{await start(data.session)}catch(x){$('loginMsg').textContent=x.message}});
 $('branch').addEventListener('change',()=>loadBranch().catch(e=>msg(e.message,true)));
 $('addMenu').onclick=addMenuRow;
-$('submit').onclick=async()=>{try{const items=collectItems();if(!items.length)throw Error('Pilih minimal satu menu dan jumlahnya.');if(!$('payment').value)throw Error('Pilih metode pembayaran.');if(!$('txDate').value)throw Error('Tanggal transaksi wajib diisi.');if(items.some(x=>!Number.isInteger(x.quantity)))throw Error('Jumlah menu harus bilangan bulat.');const summary=items.map(x=>{const p=menus.find(m=>m.id===x.product_id);return `${p?.product_name} x${x.quantity}${x.addons.length?' + '+x.addons.map(a=>(addons.find(z=>z.id===a.product_id)?.sku==='MN-ADD-KEJU'?'+Keju':addons.find(z=>z.id===a.product_id)?.product_name)).join(', '):''}`}).join('\n');if(!confirm(`Simpan transaksi berikut?\n\n${summary}\n\nTotal: ${$('totalAmount').textContent}\nPembayaran: ${$('payment').value}\n\nStok bahan akan diproses otomatis.`))return;
-$('submit').disabled=true;const {data,error}=await sb.rpc('akbms_create_pos_transaction',{p_branch_id:$('branch').value,p_transaction_date:$('txDate').value,p_payment_method:$('payment').value,p_items:items,p_notes:$('notes').value||null});if(error)throw error;
-msg('Transaksi berhasil disimpan. ID transaksi: '+data);$('cart').innerHTML='';addMenuRow();$('payment').value='';$('notes').value='';await loadHistory();
+$('submit').onclick=async()=>{try{
+const items=collectItems();if(!items.length)throw Error('Pilih minimal satu menu dan jumlahnya.');
+if(!$('payment').value)throw Error('Pilih metode pembayaran.');
+if(!$('txDate').value)throw Error('Tanggal transaksi wajib diisi.');
+if(items.some(x=>!Number.isInteger(x.quantity)))throw Error('Jumlah menu harus bilangan bulat.');
+const summary=items.map(x=>{const p=menus.find(m=>m.id===x.product_id);return `${p?.product_name} x${x.quantity}${x.addons.length?' + '+x.addons.map(a=>(addons.find(z=>z.id===a.product_id)?.sku==='MN-ADD-KEJU'?'+Keju':addons.find(z=>z.id===a.product_id)?.product_name)).join(', '):''}`}).join('\\n');
+if(!confirm(`Simpan transaksi berikut?\\n\\n${summary}\\n\\nTotal: ${$('totalAmount').textContent}\\nPembayaran: ${$('payment').value}\\n\\nStok bahan akan diproses otomatis.`))return;
+const payload={p_branch_id:$('branch').value,p_transaction_date:$('txDate').value,p_payment_method:$('payment').value,p_items:items,p_notes:$('notes').value||null};
+const idem=getPosIdempotencyKey(payload);
+$('submit').disabled=true;
+const {data,error}=await sb.rpc('akbms_create_pos_transaction',{...payload,p_idempotency_key:idem.key});
+if(error)throw error;
+clearPosIdempotencyKey(idem);
+msg('Transaksi berhasil disimpan. ID transaksi: '+data);
+$('cart').innerHTML='';addMenuRow();$('payment').value='';$('notes').value='';
+await loadHistory();
 }catch(e){msg(e.message||String(e),true)}finally{$('submit').disabled=false}};
 (async()=>{sb=client();if(!sb){$('login').classList.remove('hidden');$('loginMsg').textContent='Koneksi Supabase belum tersedia. Buka halaman login AKBMS pada browser ini terlebih dahulu.';return}try{const {data:{session}}=await sb.auth.getSession();if(session){try{await start(session)}catch(e){$('login').classList.remove('hidden');$('loginMsg').textContent=e.message}}else $('login').classList.remove('hidden')}catch(e){$('login').classList.remove('hidden');$('loginMsg').textContent=e.message}})();
 </script></body></html>
