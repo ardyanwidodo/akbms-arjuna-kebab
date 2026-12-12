@@ -157,7 +157,10 @@ insert into auth.users(id, email) values
   ('00000000-0000-0000-0000-000000000003', 'employee-a@example.test'),
   ('00000000-0000-0000-0000-000000000004', 'inactive-a@example.test'),
   ('00000000-0000-0000-0000-000000000005', 'employee-b@example.test'),
-  ('00000000-0000-0000-0000-000000000006', 'manager-b@example.test'),\n  ('00000000-0000-0000-0000-000000000007', 'inactive-orphan@example.test'),\n  ('00000000-0000-0000-0000-000000000008', 'new-account@example.test'),\n  ('00000000-0000-0000-0000-000000000009', 'active-orphan@example.test');
+  ('00000000-0000-0000-0000-000000000006', 'manager-b@example.test'),
+  ('00000000-0000-0000-0000-000000000007', 'inactive-orphan@example.test'),
+  ('00000000-0000-0000-0000-000000000008', 'new-account@example.test'),
+  ('00000000-0000-0000-0000-000000000009', 'active-orphan@example.test');
 
 insert into public.profiles(id, full_name, phone) values
   ('00000000-0000-0000-0000-000000000001', 'Owner', '080000000001'),
@@ -165,9 +168,12 @@ insert into public.profiles(id, full_name, phone) values
   ('00000000-0000-0000-0000-000000000003', 'Employee A old', '080000000003'),
   ('00000000-0000-0000-0000-000000000004', 'Inactive A', '080000000004'),
   ('00000000-0000-0000-0000-000000000005', 'Employee B', '080000000005'),
-  ('00000000-0000-0000-0000-000000000006', 'Manager B', '080000000006'),\n  ('00000000-0000-0000-0000-000000000009', 'Active Orphan', '080000000009');
+  ('00000000-0000-0000-0000-000000000006', 'Manager B', '080000000006'),
+  ('00000000-0000-0000-0000-000000000009', 'Active Orphan', '080000000009');
 
-update public.profiles set is_active = false where id = '00000000-0000-0000-0000-000000000007';\n\ninsert into public.branches(id, branch_name) values
+update public.profiles set is_active = false where id = '00000000-0000-0000-0000-000000000007';
+
+insert into public.branches(id, branch_name) values
   ('10000000-0000-0000-0000-000000000001', 'Outlet A'),
   ('10000000-0000-0000-0000-000000000002', 'Outlet B');
 
