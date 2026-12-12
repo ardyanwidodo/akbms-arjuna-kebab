@@ -100,13 +100,12 @@ begin
   ) then
     raise exception 'Private KTP document record was not created';
   end if;
-  if not exists (
+  -- The accepted invite is deliberately no longer visible to the invitee.
+  if exists (
     select 1 from public.employee_invitations
-    where token_hash = encode(extensions.digest(convert_to('invite-token-two-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex')
-      and status = 'accepted'
-      and invited_auth_user_id = '00000000-0000-0000-0000-000000000002'
+    where invited_auth_user_id = auth.uid()
   ) then
-    raise exception 'Invitation was not marked accepted';
+    raise exception 'Accepted invitation must not remain visible to the invitee';
   end if;
 end;
 $test$;
@@ -142,6 +141,23 @@ begin
 end;
 $test$;
 
+reset role;
+
+-- Verify the invitation was accepted using the privileged test role; the
+-- invitee's own RLS branch intentionally exposes pending invitations only.
+set role service_role;
+do $test$
+begin
+  if not exists (
+    select 1 from public.employee_invitations
+    where token_hash = encode(extensions.digest(convert_to('invite-token-two-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex')
+      and status = 'accepted'
+      and invited_auth_user_id = '00000000-0000-0000-0000-000000000002'
+  ) then
+    raise exception 'Invitation was not marked accepted';
+  end if;
+end;
+$test$;
 reset role;
 
 -- A different Auth user cannot consume a reservation made for the candidate.
