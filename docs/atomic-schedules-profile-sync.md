@@ -63,4 +63,5 @@ This change addresses two data-integrity problems:
 - This is a draft implementation only.
 - No production migration has been applied.
 - No existing schedule or employee data has been modified.
-- Staging execution, concurrency tests, and end-to-end browser tests remain pending. Static CI validates page syntax and top-level SQL parsing; it does not execute PL/pgSQL bodies or prove database behavior.
+- A disposable PostgreSQL 16 integration suite compiles the migration and tests atomic batch rollback, branch authorization, inactive employee rejection, profile synchronization, and linked email/branch protections. This uses a minimal test schema and is not a substitute for staging tests against the full Supabase schema.
+- Full Supabase staging execution, true concurrent-session tests, and end-to-end browser tests remain pending.
