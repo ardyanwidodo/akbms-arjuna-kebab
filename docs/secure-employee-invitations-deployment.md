@@ -8,7 +8,7 @@ This change replaces email-delivered employee invitations with one-time links th
 
 Schedule a short maintenance window and pause new employee invitations while the three layers are switched together. The database migration intentionally disables the old open-registration RPC; pending legacy email invitations will no longer complete through the old flow and must be reissued after deployment.
 
-1. Review and apply `supabase/migrations/202612130001_secure_employee_invitations.sql` to the intended Supabase project.
+1. Review and apply `supabase/migrations/20261213000100_secure_employee_invitations.sql` to the intended Supabase project.
 2. Deploy `supabase/functions/akbms-invite-employee/index.ts` as Edge Function `akbms-invite-employee` with **Verify JWT disabled**. The function handles authentication itself for create/revoke actions by validating the bearer token with Supabase Auth and checking `akbms_is_global_admin`. The public validate action only reveals the destination phone to a caller who already has the high-entropy invitation token.
 3. No email-confirmation callback is required for this invitation flow. Keep the existing Site URL and other required redirect URLs unchanged for normal login and password recovery.
 4. Publish the updated `AKBMS_Login.html`, `AKBMS_Daftar_Karyawan.html`, and `AKBMS_Undang_Karyawan.html` together. Do not publish only one page from this flow.
