@@ -1,0 +1,41 @@
+# Secure employee invitations — deployment and test checklist
+
+## Scope
+
+This change replaces email-delivered employee invitations with one-time links that an Owner or Admin Pusat can share manually through WhatsApp or SMS. It does not send messages automatically and does not require a paid messaging provider.
+
+## Deployment order
+
+1. Review and apply `supabase/migrations/202612130001_secure_employee_invitations.sql` to the intended Supabase project.
+2. Deploy `supabase/functions/akbms-invite-employee/index.ts` as Edge Function `akbms-invite-employee` with **Verify JWT disabled**. The function handles authentication itself for create/revoke actions by validating the bearer token with Supabase Auth and checking `akbms_is_global_admin`. The public validate action only reveals the destination phone to a caller who already has the high-entropy invitation token.
+3. In Supabase Auth URL Configuration, allow the callback URL `https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Login.html?invite=*` (or an appropriately narrow wildcard covering that exact page and query parameter). Keep the existing Site URL and other required redirect URLs unchanged.
+4. Publish the updated `AKBMS_Login.html`, `AKBMS_Daftar_Karyawan.html`, and `AKBMS_Undang_Karyawan.html` together. Do not publish only one page from this flow.
+5. Verify the live flow with a dedicated test phone number and test email before inviting real employees.
+
+## Security properties
+
+- The invitation token is generated from 32 cryptographically random bytes.
+- Only the SHA-256 hash is stored in `employee_invitations.token_hash`; the raw token is delivered in the invitation URL.
+- The invitation URL uses a URL fragment on first delivery, so the token is not sent in the initial HTTP request to GitHub Pages.
+- Invitations expire after seven days and can be accepted once. A new invitation to the same phone revokes its prior pending invitation atomically.
+- The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, a verified email, matching phone digits, an unassigned auth account, and a private KTP object owned by that account.
+- Owner/Admin Pusat create and revoke actions are authenticated server-side. UI visibility is not treated as authorization.
+- The messaging action is manual: WhatsApp/SMS opens with a prefilled message; the sender must press Send.
+
+## Manual test cases
+
+- Owner creates an invitation using a local format such as `081234567890`; the stored/displayed number is normalized to `6281234567890`.
+- Admin Pusat can create and revoke; branch manager and employee cannot.
+- Invalid, expired, revoked, already accepted, and random tokens are rejected.
+- A candidate with a different phone number is rejected by the database RPC.
+- An unverified email cannot complete onboarding.
+- An already assigned account cannot complete onboarding.
+- A valid invitation and verified, unassigned account can submit once; a second acceptance attempt fails.
+- The old three-argument `akbms_complete_employee_onboarding` call fails.
+- KTP upload remains private and cannot be read by the candidate after upload through public URLs.
+- Two simultaneous invitation creations for one phone result in at most one pending invitation.
+- Test the email-confirmation round trip on Android Chrome, including opening the confirmation email in a separate browser tab/device.
+
+## Rollback considerations
+
+Do not simply restore the old open self-registration page or re-enable the old three-argument onboarding RPC. That would reopen the self-registration gap. If this feature must be rolled back, first disable employee onboarding safely and plan a compatible rollback migration.
