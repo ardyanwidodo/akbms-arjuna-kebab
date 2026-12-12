@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AKBMS — Dashboard</title>
+<title>AKBMS — Manajemen Cabang & Karyawan</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#20251f;background:#f4f6f2}
@@ -83,7 +83,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
    <button id="logout" class="logout">Keluar</button>
   </header>
   <section class="hero">
-   <div class="pill">DASHBOARD OWNER</div>
+   <div class="pill">MANAJEMEN CABANG & KARYAWAN</div>
    <h2 id="greeting">Selamat datang</h2>
    <div class="muted" id="emailText">Memuat akun…</div>
   </section>
@@ -188,20 +188,9 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
    <div id="scheduleMsg" class="alert" hidden></div>
   </section>
   <section class="section" style="margin-top:14px">
-   <div class="schedule-toolbar">
-    <div><h3 style="margin:0 0 3px">Absensi karyawan</h3><div class="muted">Catat masuk dan pulang dengan foto serta lokasi GPS.</div></div>
-   </div>
-   <form id="attendanceForm" class="attendance-form">
-    <div><label for="attendanceBranch">Cabang *</label><select id="attendanceBranch" required><option value="">Pilih cabang</option></select></div>
-    <div><label for="attendanceType">Jenis absensi *</label><select id="attendanceType"><option value="check_in">Masuk</option><option value="check_out">Pulang</option></select></div>
-    <div class="wide"><label for="attendancePhoto">Foto bukti kehadiran *</label><input id="attendancePhoto" type="file" accept="image/*" capture="user" required><img id="attendancePreview" class="attendance-preview" hidden alt="Pratinjau foto"></div>
-    <div class="wide"><label>Lokasi GPS</label><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button type="button" id="getGpsBtn" class="btn-light">Ambil lokasi GPS</button><span id="gpsStatus" class="muted">Belum diambil</span></div></div>
-    <div class="wide"><label for="attendanceNotes">Catatan (opsional)</label><textarea id="attendanceNotes" maxlength="500" placeholder="Catatan kehadiran"></textarea></div>
-    <div class="wide"><button id="submitAttendanceBtn" class="btn-green" type="submit">Kirim Absensi</button></div>
-   </form>
-   <div class="muted" style="margin:8px 0 12px">Riwayat absensi hari ini</div>
-   <div id="attendanceTable" class="empty">Memuat riwayat absensi…</div>
-   <div id="attendanceMsg" class="alert" hidden></div>
+   <h3>Absensi karyawan</h3>
+   <p class="muted">Fitur pencatatan masuk dan pulang tidak tersedia di halaman pengelolaan Owner. Karyawan dan Manager melakukan absensi melalui modul Absensi masing-masing dengan foto dan GPS.</p>
+   <a class="pill" href="AKBMS_Absensi_Karyawan.html">Buka modul absensi →</a>
   </section>
   <section class="section" style="margin-top:14px">
    <h3>Status sesi kas terbuka</h3>
@@ -248,7 +237,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   $('greeting').textContent='Selamat datang, '+(profile?.full_name||'Owner');
   const {data:roles,error:roleErr}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
   if(roleErr){showMsg('statusMsg','Tidak dapat memeriksa peran: '+roleErr.message,'err');return}
-  if(!roles?.some(r=>r.role==='owner')){showMsg('statusMsg','Akun ini tidak memiliki peran Owner. Dashboard Owner dibatasi.','err');return}$('attendanceForm').hidden=true;$('attendanceForm').insertAdjacentHTML('beforebegin','<p class="muted">Dashboard Owner digunakan untuk pemantauan. Absensi masuk/pulang dilakukan melalui akun karyawan atau Manager.</p>');
+  if(!roles?.some(r=>r.role==='owner')){showMsg('statusMsg','Akun ini tidak memiliki peran Owner. Dashboard Owner dibatasi.','err');return}
   try{
    const date=todayLocal();
    const [bc,pc,sc,ac]=await Promise.all([
