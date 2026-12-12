@@ -892,3 +892,14 @@ The following changes have been made only on draft GitHub branches; they have no
 6. Keep all production changes blocked until a full Supabase staging project is available and all roles are tested across multiple branches.
 
 **Scope:** This thirteenth-pass review and the draft-branch updates were read-only against Supabase production. No production RLS policy, grant, Storage policy, bucket, object, user, session, or business data was changed.
+
+
+## Follow-up verification after the thirteenth-pass draft hardening
+
+The draft branch tests have now completed for the invitation-bound Storage and direct-write controls:
+
+- **PR #1** — head `21182c4ce2fcba8ca15c578a37969f41d96e45fd`: invitation static validation **passed** and PostgreSQL integration tests **passed**. The test suite now verifies pending invitation self-read, pre-profile KTP upload, UID-folder and owner binding, denial without a reserved invite, denial after acceptance, and rejection of an inactive profile.
+- **PR #2** — head `1641e91b8829d1ffc0cd82cac9b100d527454489`: POS validation and PostgreSQL integration tests **passed** after direct cash-session INSERT was revoked. A subsequent documentation-only commit records the automatic 03:00 WIB creation boundary.
+- **PR #3** — head `103e6e53b03b01ca080c34b47fe57947c93057a8`: schedule/profile static validation and PostgreSQL integration tests **passed** after adding RPC-only schedule creation/updates, RPC-only employee updates, and attribution/anti-linking checks on direct unlinked employee inserts.
+
+These are disposable PostgreSQL/static tests, not full Supabase staging or Android/WhatsApp end-to-end tests. The PRs remain draft and unmerged; no production deployment has occurred.
