@@ -31,7 +31,9 @@ This is a small current dataset, not proof that every authorization path is safe
 
 ## Existing archive Edge Function: critical gap
 
-The deployed `akbms-archive-employee` version 3 was inspected read-only. It verifies the caller JWT and allows Owner, global Manager, or the employee's branch Manager to archive a record. It then applies a long Auth ban (`876000h`) and separately updates `employee_records` to `resigned`.
+The deployed `akbms-archive-employee` version 3 was inspected read-only. It verifies the caller JWT and allows Owner, global Manager, or the employee's branch Manager to archive a record. It then applies a long Auth ban (`876000h`) and separately updates `employee_records` to `resigned`. Its target check does not explicitly reject a target whose `branch_memberships` include the global `owner` role, so the replacement must reject protected targets before any Auth action.
+
+The deployed `akbms-invite-employee` version 5 was also inspected. It still uses Supabase `inviteUserByEmail` for new accounts and `resetPasswordForEmail` for existing unassigned accounts. The no-email-verification invitation flow requested by the Owner exists in the draft PR #1 implementation, but is not yet deployed to this production project. Do not represent the new flow as live until that PR has passed full staging tests and an explicitly approved deployment.
 
 The function currently does **not**:
 - delete the target user's `branch_memberships`;
@@ -86,6 +88,10 @@ The Edge Function should also revoke/ban active Auth sessions as an additional l
 - Future schedule cancellation is bounded and auditable.
 - Reactivation restores only the explicitly selected branch and role.
 - Duplicate requests are idempotent and concurrent requests cannot leave a half-deactivated account.
+
+## Deployment state cross-check
+
+The five currently listed production Edge Functions are active: `akbms-update-employee-assignment` v7, `akbms-invite-employee` v5, `akbms-archive-employee` v3, `akbms-list-available-accounts` v2, and `akbms-link-employee-account` v7. The audit did not deploy or update any of them. Their active status means existing production behavior remains in effect; draft PR code is not live code.
 
 ## Production safety
 
