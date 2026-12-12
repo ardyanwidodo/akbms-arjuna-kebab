@@ -8,7 +8,8 @@
 <section id="app" class="hidden">
 <section class="card"><h2>Periode dan outlet</h2><div class="grid"><div><label>Outlet</label><select id="branch"></select></div><div><label>Bulan penggajian</label><input id="month" type="month" required></div></div><p class="muted">Penggajian dibuat per outlet dan per bulan. Sistem mengambil transaksi POS yang dilakukan oleh akun karyawan masing-masing. Transaksi yang dibatalkan tidak dihitung.</p><button id="generate">Buat Rekap Penggajian</button></section>
 <section id="ratesCard" class="card hidden"><h2>Pengaturan gaji karyawan</h2><p class="muted">Hanya Owner yang dapat mengubah tarif. Tarif berlaku mulai tanggal efektif yang dipilih.</p><form id="rateForm"><label>Karyawan</label><select id="employee" required></select><div class="grid"><div><label>Gaji per hari (Rp)</label><input id="dailyWage" type="number" min="0" step="1000" required></div><div><label>Insentif jika hadir 6 kali per minggu (Rp)</label><input id="weeklyBonus" type="number" min="0" step="1000" required></div></div><label>Berlaku mulai tanggal</label><input id="effective" type="date" required><button id="saveRate">Simpan Tarif Gaji</button></form></section>
-<section class="card"><h2>Rekap kehadiran bulanan</h2><p class="muted">Jumlah hari masuk dihitung dari satu absensi masuk per hari. Minggu insentif dihitung jika hadir minimal 6 hari dalam Senin–Minggu dan hari Minggunya berada di bulan terpilih.</p><button id="refreshAttendance" class="secondary">Muat Rekap Kehadiran</button><div id="attendanceSummary" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>\n<section class="card"><h2>Riwayat penggajian</h2><div id="runs" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>
+<section class="card"><h2>Rekap kehadiran bulanan</h2><p class="muted">Jumlah hari masuk dihitung dari satu absensi masuk per hari. Minggu insentif dihitung jika hadir minimal 6 hari dalam Senin–Minggu dan hari Minggunya berada di bulan terpilih.</p><button id="refreshAttendance" class="secondary">Muat Rekap Kehadiran</button><div id="attendanceSummary" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>
+<section class="card"><h2>Riwayat penggajian</h2><div id="runs" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>
 <section class="card"><h2>Rincian gaji</h2><div id="items" class="scroll"><p class="muted">Pilih salah satu periode penggajian.</p></div></section>
 </section></main>
 <script>
@@ -19,27 +20,41 @@ function msg(t,e=false){$('msg').textContent=t;$('msg').className='msg'+(e?' err
 function monthRange(){const v=$('month').value;if(!v)throw new Error('Pilih bulan penggajian.');const [y,m]=v.split('-').map(Number);const last=new Date(Date.UTC(y,m,0)).getUTCDate();return {start:y+'-'+String(m).padStart(2,'0')+'-01',end:y+'-'+String(m).padStart(2,'0')+'-'+String(last).padStart(2,'0')}}
 async function loadAttendanceSummary(){
  const bid=$('branch').value;const period=monthRange();
- const [y,m]=period.start.split('-').map(Number);const nextStart=new Date(y,m,1).toISOString();
- const from=new Date(period.start+'T00:00:00+07:00').toISOString();
- const to=new Date(nextStart+'T00:00:00+07:00').toISOString();
- const {data,error}=await sb.from('attendance_records').select('employee_user_id,recorded_at').eq('branch_id',bid).eq('attendance_type','check_in').gte('recorded_at',from).lt('recorded_at',to).order('recorded_at');
- if(error)throw error;
+ const [y,m]=period.start.split('-').map(Number);
+ const firstDay=new Date(Date.UTC(y,m-1,1));
+ const mondayOffset=(firstDay.getUTCDay()+6)%7;
+ const monday=new Date(firstDay.getTime()-mondayOffset*86400000).toISOString().slice(0,10);
+ const nextMonth=new Date(Date.UTC(y,m,1)).toISOString();
+ const from=new Date(monday+'T00:00:00+07:00').toISOString();
+ const to=new Date(nextMonth).toISOString();
+ const ids=[...profileMap.keys()];
+ if(!ids.length){$('attendanceSummary').innerHTML='<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';return}
+ const [attendanceResult,settingsResult]=await Promise.all([
+  sb.from('attendance_records').select('employee_user_id,recorded_at').eq('branch_id',bid).eq('attendance_type','check_in').in('employee_user_id',ids).gte('recorded_at',from).lt('recorded_at',to).order('recorded_at'),
+  sb.from('employee_pay_settings').select('employee_user_id,effective_from').eq('branch_id',bid).eq('is_active',true).in('employee_user_id',ids).lte('effective_from',period.end).order('effective_from',{ascending:false})
+ ]);
+ if(attendanceResult.error)throw attendanceResult.error;if(settingsResult.error)throw settingsResult.error;
+ const effective=new Map();
+ (settingsResult.data||[]).forEach(x=>{if(!effective.has(x.employee_user_id))effective.set(x.employee_user_id,x.effective_from)});
  const daysByEmployee=new Map(),weeksByEmployee=new Map();
- (data||[]).forEach(row=>{
+ (attendanceResult.data||[]).forEach(row=>{
   const d=new Date(row.recorded_at);const local=new Date(d.getTime()+7*60*60*1000);const date=local.toISOString().slice(0,10);
-  if(!daysByEmployee.has(row.employee_user_id))daysByEmployee.set(row.employee_user_id,new Set());
-  daysByEmployee.get(row.employee_user_id).add(date);
+  if(date>=period.start&&date<=period.end){
+   if(!daysByEmployee.has(row.employee_user_id))daysByEmployee.set(row.employee_user_id,new Set());
+   daysByEmployee.get(row.employee_user_id).add(date);
+  }
+  const effectiveFrom=effective.get(row.employee_user_id);
+  if(!effectiveFrom||date<effectiveFrom)return;
   const weekday=(new Date(date+'T00:00:00Z').getUTCDay()+6)%7;
-  const monday=new Date(new Date(date+'T00:00:00Z').getTime()-weekday*86400000);
-  const week=monday.toISOString().slice(0,10);
+  const weekStart=new Date(new Date(date+'T00:00:00Z').getTime()-weekday*86400000).toISOString().slice(0,10);
   if(!weeksByEmployee.has(row.employee_user_id))weeksByEmployee.set(row.employee_user_id,new Map());
-  if(!weeksByEmployee.get(row.employee_user_id).has(week))weeksByEmployee.get(row.employee_user_id).set(week,new Set());
-  weeksByEmployee.get(row.employee_user_id).get(week).add(date);
+  if(!weeksByEmployee.get(row.employee_user_id).has(weekStart))weeksByEmployee.get(row.employee_user_id).set(weekStart,new Set());
+  weeksByEmployee.get(row.employee_user_id).get(weekStart).add(date);
  });
  const rows=[...profileMap.entries()].map(([id,name])=>{
   const days=daysByEmployee.get(id)||new Set();let qualifying=0;
-  for(const [monday,set] of (weeksByEmployee.get(id)||new Map()).entries()){
-   const sunday=new Date(new Date(monday+'T00:00:00Z').getTime()+6*86400000).toISOString().slice(0,10);
+  for(const [weekStart,set] of (weeksByEmployee.get(id)||new Map()).entries()){
+   const sunday=new Date(new Date(weekStart+'T00:00:00Z').getTime()+6*86400000).toISOString().slice(0,10);
    if(set.size>=6&&sunday>=period.start&&sunday<=period.end)qualifying++;
   }
   return {name,days:days.size,qualifying};
@@ -52,7 +67,8 @@ async function showRun(id){selectedRun=id;const {data:run,error:re}=await sb.fro
 if(owner){const controls=run.status==='draft'?'<button data-status="approved" data-run="'+id+'">Setujui Penggajian</button>':run.status==='approved'?'<div class="grid"><div><input id="paymentRef" placeholder="Referensi transfer (opsional)"></div><div><button data-status="paid" data-run="'+id+'">Tandai Sudah Dibayar</button></div></div>':'<p class="msg">Penggajian sudah ditandai dibayar.</p>';$('items').insertAdjacentHTML('beforeend',controls)}}
 async function init(){try{msg('Menghubungkan ke Supabase…');if(!window.supabase?.createClient)throw new Error('Library Supabase belum berhasil dimuat. Periksa koneksi internet lalu muat ulang.');sb=window.supabase.createClient(URL,KEY);msg('Memeriksa sesi login…');const {data:{session},error:se}=await sb.auth.getSession();if(se)throw se;if(!session){msg('Sesi login tidak ditemukan. Silakan login ulang.',true);return}user=session.user;msg('Memeriksa hak akses akun…');const {data:r,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',user.id);if(re)throw re;roles=r||[];owner=roles.some(x=>x.role==='owner'&&!x.branch_id);const globalManager=roles.some(x=>x.role==='branch_manager'&&!x.branch_id);const employeeOnly=!owner&&!globalManager&&!roles.some(x=>x.role==='branch_manager')&&roles.some(x=>x.role==='employee');if(!owner&&!globalManager&&!roles.some(x=>x.role==='branch_manager')&&!employeeOnly){msg('Akses hanya untuk Owner, Manager, dan karyawan.',true);return}msg('Memuat daftar outlet…');const {data:b,error}=await sb.from('branches').select('id,branch_name,branch_code').eq('is_active',true).order('branch_name');if(error)throw error;branches=(b||[]).filter(x=>owner||globalManager||roles.some(r=>(r.role==='branch_manager'||r.role==='employee')&&r.branch_id===x.id));if(!branches.length){msg('Tidak ada outlet yang dapat dikelola.',true);return}$('branch').innerHTML=branches.map(x=>'<option value="'+x.id+'">'+esc(x.branch_name)+' ('+esc(x.branch_code)+')</option>').join('');$('month').value=new Date().toLocaleDateString('en-CA').slice(0,7);$('effective').value=new Date().toLocaleDateString('en-CA');$('ratesCard').classList.toggle('hidden',!owner);$('generate').classList.toggle('hidden',employeeOnly);$('refreshAttendance').closest('.card').classList.toggle('hidden',employeeOnly);$('app').classList.remove('hidden');msg('Memuat data karyawan dan riwayat penggajian…');await loadEmployees();await loadRuns();if(!employeeOnly)await loadAttendanceSummary();msg(employeeOnly?'Anda dapat melihat slip gaji milik sendiri.':'Modul penggajian siap. Pastikan tarif gaji setiap karyawan sudah diatur sebelum membuat rekap.')}catch(e){console.error('AKBMS payroll init:',e);msg('Gagal memuat modul: '+(e?.message||String(e)),true)}}
 $('branch').addEventListener('change',()=>{Promise.all([loadEmployees(),loadRuns(),loadAttendanceSummary()]).catch(e=>msg(e.message,true))});
-$('month').addEventListener('change',()=>Promise.all([loadRuns(),loadAttendanceSummary()]).catch(e=>msg(e.message,true)));\n$('refreshAttendance').addEventListener('click',()=>loadAttendanceSummary().then(()=>msg('Rekap kehadiran diperbarui.')).catch(e=>msg('Gagal memuat rekap: '+e.message,true)));
+$('month').addEventListener('change',()=>Promise.all([loadRuns(),loadAttendanceSummary()]).catch(e=>msg(e.message,true)));
+$('refreshAttendance').addEventListener('click',()=>loadAttendanceSummary().then(()=>msg('Rekap kehadiran diperbarui.')).catch(e=>msg('Gagal memuat rekap: '+e.message,true)));
 $('rateForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('saveRate');btn.disabled=true;try{const {error}=await sb.rpc('akbms_set_employee_pay',{p_employee_user_id:$('employee').value,p_branch_id:$('branch').value,p_daily_wage:Number($('dailyWage').value),p_weekly_incentive:Number($('weeklyBonus').value),p_effective_from:$('effective').value});if(error)throw error;msg('Tarif gaji berhasil disimpan.');}catch(e){msg('Gagal menyimpan tarif: '+e.message,true)}finally{btn.disabled=false}});
 $('generate').addEventListener('click',async()=>{const btn=$('generate');btn.disabled=true;try{const p=monthRange();const {data,error}=await sb.rpc('akbms_generate_payroll',{p_branch_id:$('branch').value,p_period_start:p.start,p_period_end:p.end,p_notes:'Rekap otomatis AKBMS'});if(error)throw error;msg('Rekap penggajian berhasil dibuat sebagai draft. Periksa rinciannya sebelum Owner menyetujui.');await loadRuns();await showRun(data)}catch(e){msg('Gagal membuat rekap: '+e.message,true)}finally{btn.disabled=false}});
 $('runs').addEventListener('click',async e=>{const b=e.target.closest('[data-open]');if(!b)return;try{await showRun(b.dataset.open)}catch(x){msg(x.message,true)}});
