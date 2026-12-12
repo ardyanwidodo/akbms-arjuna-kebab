@@ -336,6 +336,8 @@ create policy employee_invitations_owner_admin_read
     public.is_global_admin()
     or (
       invited_auth_user_id = auth.uid()
+      and status = 'pending'
+      and expires_at > now()
       and public.akbms_can_use_pending_employee_invitation()
     )
   );
