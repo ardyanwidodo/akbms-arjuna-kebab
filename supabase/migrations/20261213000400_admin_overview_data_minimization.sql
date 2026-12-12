@@ -41,7 +41,6 @@ begin
           er.position_name,
           er.employment_status,
           b.branch_name,
-          b.branch_code
         from public.employee_records er
         left join public.branches b on b.id = er.branch_id
         order by er.full_name
@@ -58,7 +57,6 @@ begin
           es.notes,
           coalesce(pr.full_name, er.full_name, 'Karyawan') as employee_name,
           b.branch_name,
-          b.branch_code
         from public.employee_schedules es
         left join public.profiles pr on pr.id = es.employee_user_id
         left join public.employee_records er on er.auth_user_id = es.employee_user_id
@@ -79,7 +77,6 @@ begin
           ar.notes,
           coalesce(pr.full_name, er.full_name, 'Karyawan') as employee_name,
           b.branch_name,
-          b.branch_code
         from public.attendance_records ar
         left join public.profiles pr on pr.id = ar.employee_user_id
         left join public.employee_records er on er.auth_user_id = ar.employee_user_id
@@ -97,7 +94,6 @@ begin
           p.product_name,
           p.unit,
           b.branch_name,
-          b.branch_code
         from public.branch_inventory bi
         join public.products p on p.id = bi.product_id
         join public.branches b on b.id = bi.branch_id
@@ -122,15 +118,13 @@ begin
           st.transfer_date,
           st.status,
           st.dispatch_notes,
-          st.return_notes,
           b.branch_name,
-          b.branch_code,
           coalesce(sum(sti.quantity_sent), 0) as total_quantity
         from public.stock_transfers st
         left join public.stock_transfer_items sti on sti.transfer_id = st.id
         left join public.branches b on b.id = st.branch_id
         where st.transfer_date >= current_date - 30
-        group by st.id, b.branch_name, b.branch_code
+        group by st.id, b.branch_name
         order by st.transfer_date desc
         limit 500
       ) x
