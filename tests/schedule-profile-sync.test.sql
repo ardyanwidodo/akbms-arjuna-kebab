@@ -173,5 +173,38 @@ begin
 end;
 $test$;
 
+
+-- Verify that client-side table writes cannot bypass the atomic RPCs.
+do $test$
+begin
+  if has_table_privilege('authenticated','public.employee_schedules','INSERT')
+     or has_column_privilege('authenticated','public.employee_schedules','work_date','INSERT') then
+    raise exception 'Direct schedule INSERT must be revoked';
+  end if;
+  if has_table_privilege('authenticated','public.employee_schedules','UPDATE')
+     or has_column_privilege('authenticated','public.employee_schedules','start_time','UPDATE') then
+    raise exception 'Direct schedule UPDATE must be revoked';
+  end if;
+  if not has_table_privilege('authenticated','public.employee_schedules','DELETE') then
+    raise exception 'Schedule DELETE must remain available for the current manager UI';
+  end if;
+  if has_table_privilege('authenticated','public.employee_records','UPDATE')
+     or has_column_privilege('authenticated','public.employee_records','full_name','UPDATE') then
+    raise exception 'Direct employee-record UPDATE must be revoked';
+  end if;
+  if not has_table_privilege('authenticated','public.employee_records','INSERT') then
+    raise exception 'Direct INSERT for unlinked employee master records must remain available';
+  end if;
+end;
+$test$;
+
+-- The current manager page deletes a schedule directly; branch scope remains enforced.
+delete from public.employee_schedules
+where employee_user_id='00000000-0000-0000-0000-000000000003'
+  and work_date='2099-01-02';
+if not found then
+  raise exception 'Manager could not delete a schedule in the managed branch';
+end if;
+
 reset role;
 select 'schedule-profile-sync tests passed' as result;
