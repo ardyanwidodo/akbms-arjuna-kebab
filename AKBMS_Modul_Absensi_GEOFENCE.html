@@ -248,8 +248,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
    ]);
    $('branches').textContent=bc;$('staff').textContent=pc;$('schedules').textContent=sc;$('attendance').textContent=ac;
    await loadBranches();
-   await loadAttendanceBranches();
-   await loadAttendanceHistory();
+
    await loadEmployeeBranchOptions();
    await loadEmployees();
    await loadScheduleBranchOptions();
@@ -545,7 +544,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
    if(ins.error)throw new Error('Simpan absensi: '+ins.error.message);
    $('attendanceForm').reset();$('attendancePreview').hidden=true;gpsPosition=null;$('gpsStatus').textContent='Belum diambil';
    showMsg('attendanceMsg','Absensi berhasil disimpan beserta foto dan GPS.','ok');
-   await loadAttendanceHistory();
+
   }catch(e){showMsg('attendanceMsg','Absensi gagal: '+e.message,'err')}
   finally{btn.disabled=false;btn.textContent='Kirim Absensi'}
  }
@@ -561,11 +560,9 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   e.preventDefault();const {data,error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});
   if(error){showMsg('loginMsg','Login gagal: '+error.message,'err');return} await loadDashboard(data.session);
  });
- $('getGpsBtn').addEventListener('click',getGps);
- $('attendanceBranch').addEventListener('change',()=>{selectedAttendanceBranch=attendanceBranches.find(b=>b.id===$('attendanceBranch').value)||null;if(gpsPosition){const f=checkGeofence(gpsPosition,selectedAttendanceBranch);showMsg('attendanceMsg',f.message,f.ok?'ok':'err')}});
+
  $('captureBranchLocationBtn').addEventListener('click',()=>{if(!navigator.geolocation){$('branchGeoMsg').textContent='Browser tidak mendukung GPS.';return}if(!window.isSecureContext){$('branchGeoMsg').textContent='GPS memerlukan HTTPS.';return}$('branchGeoMsg').textContent='Mengambil koordinat lokasi cabang…';navigator.geolocation.getCurrentPosition(pos=>{$('branchLat').value=pos.coords.latitude.toFixed(7);$('branchLng').value=pos.coords.longitude.toFixed(7);$('branchGeoMsg').textContent=`Koordinat cabang berhasil diambil. Akurasi ±${Math.round(pos.coords.accuracy)} m. Simpan cabang untuk menerapkan.`},err=>{$('branchGeoMsg').textContent='Gagal mengambil koordinat: '+err.message},{enableHighAccuracy:true,timeout:20000,maximumAge:0})});
- $('attendancePhoto').addEventListener('change',()=>{const f=$('attendancePhoto').files[0];if(!f)return;const url=URL.createObjectURL(f);$('attendancePreview').src=url;$('attendancePreview').hidden=false});
- $('attendanceForm').addEventListener('submit',submitAttendance);
+
  $('logout').addEventListener('click',async()=>{await sb.auth.signOut();$('dashboard').hidden=true;$('login').hidden=false});
  $('addBranchBtn').addEventListener('click',()=>openBranchForm());
  $('cancelBranchBtn').addEventListener('click',resetBranchForm);
