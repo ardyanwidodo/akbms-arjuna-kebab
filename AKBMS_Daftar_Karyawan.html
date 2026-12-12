@@ -51,6 +51,8 @@ async function init(){
  await validateInvite();
  const {data,error}=await sb.auth.getSession();if(error)throw error;session=data.session;
  if(!session){$('signupForm').classList.remove('hidden');msg('Undangan valid. Isi email untuk login dan buat password akun AKBMS.');return}
+ const {data:resume,error:resumeError}=await sb.functions.invoke('akbms-invite-employee',{body:{action:'resume',token:inviteToken}});
+ if(resumeError||!resume?.valid)throw new Error(resume?.error||'Akun yang sedang login bukan akun yang dibuat melalui undangan ini. Keluar dari akun lalu buka tautan undangan kembali.');
  const {data:existing,error:ee}=await sb.from('employee_records').select('id').eq('auth_user_id',session.user.id).maybeSingle();if(ee)throw ee;
  const {data:membership,error:me}=await sb.from('branch_memberships').select('user_id').eq('user_id',session.user.id).limit(1);if(me)throw me;
  if(existing||(membership&&membership.length)){msg('Akun ini sudah memiliki akses AKBMS dan tidak dapat dipakai untuk pendaftaran karyawan baru.',true);return}
