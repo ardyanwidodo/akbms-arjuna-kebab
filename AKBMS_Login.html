@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin">
 <title>AKBMS — Login</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -197,7 +198,11 @@ a{color:#176b43;text-decoration:none;font-size:13px;font-weight:650}.row{display
       const result=await client.auth.getSession();
       const session=result.data.session;
       await loadBrand();
-      if(inviteFlow && session && (hashParams.get('type')||queryParams.get('type'))==='signup'){location.href='AKBMS_Daftar_Karyawan.html';}
+      if(inviteFlow && session && (hashParams.get('type')||queryParams.get('type'))==='signup'){
+        const invite=queryParams.get('invite');
+        if(invite){const next=new URL('AKBMS_Daftar_Karyawan.html',location.href);next.searchParams.set('invite',invite);location.replace(next.toString());}
+        else{show('loginMessage','Token undangan tidak ditemukan setelah verifikasi email. Minta Owner mengirim tautan undangan baru.','error');}
+      }
       else if(inviteFlow && session){showInvite();}
       else if(inviteFlow && !session){show('loginMessage','Tautan autentikasi tidak valid atau sudah kedaluwarsa. Minta konfirmasi atau tautan baru.','error');}
       else if(session){await renderUser(session);}
