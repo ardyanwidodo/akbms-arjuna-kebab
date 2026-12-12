@@ -57,6 +57,52 @@ Deno.serve(async (req: Request) => {
     return json({ valid: true, phone: data.phone });
   }
 
+  if (body?.action === "register") {
+    const token = String(body?.token || "");
+    const fullName = String(body?.full_name || "").trim();
+    const email = String(body?.email || "").trim().toLowerCase();
+    const password = String(body?.password || "");
+    let phone: string;
+    try { phone = normalizePhone(body?.phone); }
+    catch (e) { return json({ error: (e as Error).message }, 400); }
+    if (token.length < 40 || token.length > 128) return json({ error: "Tautan undangan tidak valid." }, 400);
+    if (fullName.length < 2 || fullName.length > 120) return json({ error: "Nama lengkap harus 2–120 karakter." }, 400);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ error: "Alamat email tidak valid." }, 400);
+    if (password.length < 8 || password.length > 72) return json({ error: "Password harus 8–72 karakter." }, 400);
+
+    const hash = await sha256(token);
+    const { data: invitation, error: inviteError } = await admin.from("employee_invitations")
+      .select("id,phone,status,expires_at").eq("token_hash", hash).maybeSingle();
+    if (inviteError) return json({ error: "Tidak dapat memeriksa undangan. Coba lagi." }, 500);
+    if (!invitation || invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
+      return json({ error: "Undangan tidak berlaku, sudah digunakan, dicabut, atau kedaluwarsa." }, 404);
+    }
+    if (normalizePhone(invitation.phone) !== phone) return json({ error: "Nomor telepon tidak sesuai dengan undangan." }, 403);
+
+    const { data: created, error: createUserError } = await admin.auth.admin.createUser({
+      email, password, email_confirm: true,
+      user_metadata: { full_name: fullName, phone },
+    });
+    if (createUserError || !created.user) {
+      return json({ error: createUserError?.message || "Gagal membuat akun. Periksa email dan coba lagi." }, 400);
+    }
+
+    const publicClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: signedIn, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
+    if (signInError || !signedIn.session) {
+      await admin.auth.admin.deleteUser(created.user.id);
+      return json({ error: "Akun dibuat tetapi sesi login gagal. Silakan coba kembali." }, 500);
+    }
+    return json({
+      success: true,
+      session: {
+        access_token: signedIn.session.access_token,
+        refresh_token: signedIn.session.refresh_token,
+      },
+      message: "Akun dibuat tanpa verifikasi email.",
+    });
+  }
+
   const bearer = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i)?.[1];
   if (!bearer) return json({ error: "Login Owner/Admin Pusat diperlukan." }, 401);
   const caller = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + bearer } } });
