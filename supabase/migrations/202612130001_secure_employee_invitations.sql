@@ -14,6 +14,11 @@ create unique index if not exists employee_invitations_token_hash_uidx
 create index if not exists employee_invitations_phone_status_idx
   on public.employee_invitations(phone, status, expires_at);
 
+-- At most one unconsumed invitation per normalized phone number.
+create unique index if not exists employee_invitations_one_pending_phone_uidx
+  on public.employee_invitations(phone)
+  where phone is not null and status='pending';
+
 alter table public.employee_invitations
   add constraint employee_invitations_token_hash_format
   check (token_hash is null or token_hash ~ '^[0-9a-f]{64}$');
