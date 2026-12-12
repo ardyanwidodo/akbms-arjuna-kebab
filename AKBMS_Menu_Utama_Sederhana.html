@@ -17,15 +17,15 @@ button,a{font:inherit}a{text-decoration:none;color:inherit}.layout{min-height:10
 main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:.08em;color:var(--green)}h1{font-size:25px;margin:4px 0}.sub{color:var(--muted);font-size:13px}.user{background:white;border:1px solid var(--line);padding:9px 12px;border-radius:12px;font-size:12px;color:var(--muted)}
 .welcome{background:linear-gradient(120deg,#155d39,#218354);color:white;border-radius:20px;padding:22px;margin-bottom:20px}.welcome h2{font-size:21px;margin:0 0 5px}.welcome p{margin:0;color:#dceee3;font-size:13px}
 .section-head{display:flex;justify-content:space-between;align-items:end;margin:24px 0 12px}.section-head h2{font-size:17px;margin:0}.section-head span{font-size:12px;color:var(--muted)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:17px;min-height:132px;display:flex;flex-direction:column;transition:.15s}.tile:hover{border-color:#9cc8aa;transform:translateY(-1px);box-shadow:0 8px 20px #183c2410}
-.ico{width:38px;height:38px;border-radius:12px;background:#eaf4ed;color:var(--green);display:grid;place-items:center;font-size:19px;margin-bottom:12px}.tile strong{font-size:14px}.tile small{font-size:12px;color:var(--muted);line-height:1.4;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;min-height:112px;display:flex;flex-direction:column;transition:.15s}.tile:hover{border-color:#9cc8aa;transform:translateY(-1px);box-shadow:0 8px 20px #183c2410}
+.ico{width:32px;height:32px;border-radius:10px;background:#eaf4ed;color:var(--green);display:grid;place-items:center;font-size:16px;margin-bottom:8px}.tile strong{font-size:13px}.tile small{font-size:11px;color:var(--muted);line-height:1.4;margin-top:4px}
 .quick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.quick .tile{min-height:100px}
 .note{margin-top:18px;padding:13px 15px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:12px;line-height:1.5}
 .hidden{display:none!important}.loginbox{max-width:480px;margin:10vh auto;padding:28px;background:#fff;border:1px solid var(--line);border-radius:18px}.loginbox h2{margin-top:0}.loginbox a{display:inline-block;margin-top:12px;color:var(--green);font-weight:700}
 .mobilebar{display:none}
 @media(max-width:850px){.layout{display:block}.sidebar{display:none}main{padding:18px 15px 92px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.mobilebar{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:5;bottom:0;left:0;right:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}.mobilebar a{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;color:#65736a;font-size:10px;font-weight:700}.mobilebar a span{font-size:18px}.mobilebar a.active{color:var(--green)}}
-@media(max-width:420px){.tiles{gap:9px}.tile{padding:13px;min-height:125px}.welcome{padding:18px}.top{align-items:flex-start}.user{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:420px){.tiles{gap:8px}.tile{padding:11px;min-height:102px}.welcome{padding:18px}.top{align-items:flex-start}.user{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -73,14 +73,6 @@ main{width:min(100%,1200px);padding:26px;margin:auto}.top{display:flex;justify-c
    <a class="tile" data-roles="owner" href="AKBMS_Data_Master.html#branch"><div class="ico">⌖</div><strong>Tambah Outlet</strong><small>Daftarkan outlet atau gerobak baru.</small></a>
    <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Data_Master.html#product"><div class="ico">◇</div><strong>Tambah Menu / Produk</strong><small>Daftarkan SKU, satuan, harga jual, dan modal.</small></a>
   </section>
-  <div class="section-head"><h2>Tambah data</h2><span>Akses khusus Owner</span></div>
-  <section class="quick">
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Data_Master.html"><strong>＋ Tambah karyawan</strong><small>Buka formulir pendaftaran karyawan.</small></a>
-   <a class="tile" data-roles="owner" href="AKBMS_Data_Master.html#branch"><strong>＋ Tambah outlet</strong><small>Buka formulir pendaftaran outlet.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Data_Master.html#product"><strong>＋ Tambah menu / produk</strong><small>Buka formulir master menu dan produk.</small></a>
-   <a class="tile" data-roles="owner,manajer_cabang" href="AKBMS_Laporan_Keuangan_Aman.html"><strong>▤ Lihat laporan</strong><small>Buka ringkasan keuangan.</small></a>
-  </section>
-  <div class="note">Tampilan menu utama ini menyatukan akses ke modul yang sudah ada. Database, transaksi, stok, dan perhitungan HPP tidak diubah oleh pembaruan tampilan ini.</div>
  </main>
  <nav class="mobilebar">
   <a class="active" href="#beranda"><span>⌂</span>Beranda</a>
