@@ -1,0 +1,168 @@
+-- Create and rotate a pending invite after an account has already been created.
+set role service_role;
+
+do $test$
+declare
+  v_first uuid;
+  v_second uuid;
+  v_hash_one text := encode(extensions.digest(convert_to('invite-token-one-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex');
+  v_hash_two text := encode(extensions.digest(convert_to('invite-token-two-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex');
+begin
+  v_first := public.akbms_create_employee_invitation(
+    '6281234567890', v_hash_one,
+    '00000000-0000-0000-0000-000000000001',
+    now() + interval '6 days'
+  );
+
+  update public.employee_invitations
+  set invited_auth_user_id = '00000000-0000-0000-0000-000000000002'
+  where id = v_first;
+
+  v_second := public.akbms_create_employee_invitation(
+    '6281234567890', v_hash_two,
+    '00000000-0000-0000-0000-000000000001',
+    now() + interval '6 days'
+  );
+
+  if not exists (
+    select 1 from public.employee_invitations
+    where id = v_first and status = 'revoked'
+  ) then
+    raise exception 'Previous invitation was not revoked';
+  end if;
+
+  if not exists (
+    select 1 from public.employee_invitations
+    where id = v_second and status = 'pending'
+      and invited_auth_user_id = '00000000-0000-0000-0000-000000000002'
+  ) then
+    raise exception 'Account reservation was not carried to replacement invitation';
+  end if;
+end;
+$test$;
+
+reset role;
+
+-- KTP object belongs to the invited Auth user. Email is deliberately unconfirmed.
+insert into storage.objects(bucket_id, name, owner_id) values
+  ('employee-ktp', '00000000-0000-0000-0000-000000000002/ktp.pdf',
+   '00000000-0000-0000-0000-000000000002');
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+set role authenticated;
+
+-- A valid invitation completes without email_confirmed_at being set.
+select public.akbms_complete_employee_onboarding(
+  'Candidate Employee',
+  '081234567890',
+  '00000000-0000-0000-0000-000000000002/ktp.pdf',
+  'invite-token-two-01234567890123456789012345678901234567890'
+);
+
+do $test$
+declare
+  v_employee_id uuid;
+begin
+  select id into v_employee_id
+  from public.employee_records
+  where auth_user_id = '00000000-0000-0000-0000-000000000002';
+
+  if v_employee_id is null then
+    raise exception 'Employee record was not created';
+  end if;
+  if not exists (
+    select 1 from public.profiles
+    where id = '00000000-0000-0000-0000-000000000002'
+      and full_name = 'Candidate Employee'
+      and phone = '081234567890'
+  ) then
+    raise exception 'Profile was not created correctly';
+  end if;
+  if not exists (
+    select 1 from public.employee_private_documents
+    where employee_id = v_employee_id
+      and document_type = 'ktp'
+      and storage_path = '00000000-0000-0000-0000-000000000002/ktp.pdf'
+  ) then
+    raise exception 'Private KTP document record was not created';
+  end if;
+  if not exists (
+    select 1 from public.employee_invitations
+    where token_hash = encode(extensions.digest(convert_to('invite-token-two-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex')
+      and status = 'accepted'
+      and invited_auth_user_id = '00000000-0000-0000-0000-000000000002'
+  ) then
+    raise exception 'Invitation was not marked accepted';
+  end if;
+end;
+$test$;
+
+-- The invitation cannot be replayed.
+do $test$
+begin
+  begin
+    perform public.akbms_complete_employee_onboarding(
+      'Candidate Employee', '081234567890',
+      '00000000-0000-0000-0000-000000000002/ktp.pdf',
+      'invite-token-two-01234567890123456789012345678901234567890'
+    );
+    raise exception 'EXPECTED_REPLAY_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_REPLAY_REJECTION' then raise; end if;
+  end;
+end;
+$test$;
+
+-- Legacy three-argument self-registration stays closed.
+do $test$
+begin
+  begin
+    perform public.akbms_complete_employee_onboarding(
+      'Candidate Employee', '081234567890',
+      '00000000-0000-0000-0000-000000000002/ktp.pdf'
+    );
+    raise exception 'EXPECTED_LEGACY_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_LEGACY_REJECTION' then raise; end if;
+  end;
+end;
+$test$;
+
+reset role;
+
+-- A different Auth user cannot consume a reservation made for the candidate.
+set role service_role;
+select public.akbms_create_employee_invitation(
+  '6281111111111',
+  encode(extensions.digest(convert_to('invite-token-three-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex'),
+  '00000000-0000-0000-0000-000000000001',
+  now() + interval '6 days'
+);
+update public.employee_invitations
+set invited_auth_user_id = '00000000-0000-0000-0000-000000000002'
+where token_hash = encode(extensions.digest(convert_to('invite-token-three-01234567890123456789012345678901234567890', 'UTF8'), 'sha256'), 'hex');
+reset role;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+set role authenticated;
+insert into storage.objects(bucket_id, name, owner_id) values
+  ('employee-ktp', '00000000-0000-0000-0000-000000000003/ktp.pdf',
+   '00000000-0000-0000-0000-000000000003');
+
+do $test$
+begin
+  begin
+    perform public.akbms_complete_employee_onboarding(
+      'Other User', '081111111111',
+      '00000000-0000-0000-0000-000000000003/ktp.pdf',
+      'invite-token-three-01234567890123456789012345678901234567890'
+    );
+    raise exception 'EXPECTED_ACCOUNT_BINDING_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_ACCOUNT_BINDING_REJECTION' then raise; end if;
+  end;
+end;
+$test$;
+
+reset role;
+select 'invitation-flow tests passed' as result;
