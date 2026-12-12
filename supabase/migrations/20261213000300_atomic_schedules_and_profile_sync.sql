@@ -172,7 +172,7 @@ begin
      or length(coalesce(p_notes, '')) > 1000 then
     raise exception 'Salah satu data melebihi batas panjang yang diizinkan.';
   end if;
-  if p_employment_status not in ('active', 'inactive') then
+  if p_employment_status is null or p_employment_status not in ('active', 'inactive') then
     raise exception 'Status hanya dapat diubah menjadi Aktif atau Tidak aktif melalui form ini. Proses resign menggunakan alur arsip karyawan.';
   end if;
 
