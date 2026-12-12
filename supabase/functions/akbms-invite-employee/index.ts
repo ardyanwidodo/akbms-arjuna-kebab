@@ -87,20 +87,19 @@ Deno.serve(async (req: Request) => {
   const tokenHash = await sha256(token);
   const now = new Date();
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const { error: revokeError } = await admin.from("employee_invitations")
-    .update({ status: "revoked" }).eq("phone", phone).eq("status", "pending");
-  if (revokeError) return json({ error: "Undangan lama tidak dapat diperbarui. Tidak ada undangan baru yang dibuat." }, 500);
-
-  const { data: invitation, error: insertError } = await admin.from("employee_invitations").insert({
-    email: null, phone, token_hash: tokenHash, invited_auth_user_id: null,
-    invited_by: userData.user.id, status: "pending",
-    created_at: now.toISOString(), expires_at: expires.toISOString(), accepted_at: null,
-  }).select("id").single();
-  if (insertError) return json({ error: "Gagal menyimpan undangan. " + insertError.message }, 500);
+  const { data: invitationId, error: createError } = await admin.rpc("akbms_create_employee_invitation", {
+    p_phone: phone,
+    p_token_hash: tokenHash,
+    p_invited_by: userData.user.id,
+    p_expires_at: expires.toISOString(),
+  });
+  if (createError || !invitationId) {
+    return json({ error: "Gagal membuat undangan secara aman. " + (createError?.message || "") }, 500);
+  }
 
   const inviteUrl = "https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Daftar_Karyawan.html#invite=" + encodeURIComponent(token);
   return json({
-    success: true, invitation_id: invitation.id, phone, invite_url: inviteUrl, expires_at: expires.toISOString(),
+    success: true, invitation_id: invitationId, phone, invite_url: inviteUrl, expires_at: expires.toISOString(),
     message: "Undangan siap dibagikan melalui WhatsApp atau SMS. Tautan berlaku 7 hari dan hanya dapat digunakan sekali.",
   });
 });
