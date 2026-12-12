@@ -32,7 +32,8 @@ function normalizePhone(v){let d=String(v||'').replace(/[^0-9]/g,'');if(d.starts
 function readToken(){
  const u=new URL(location.href);const fromQuery=u.searchParams.get('invite');
  const fromHash=(location.hash.match(/(?:^#|&)invite=([^&]+)/)||[])[1];
- const token=fromQuery|| (fromHash?decodeURIComponent(fromHash):'');
+ const token=fromQuery|| (fromHash?decodeURIComponent(fromHash):'')||sessionStorage.getItem('akbms_employee_invite_token')||'';
+ if(token)sessionStorage.setItem('akbms_employee_invite_token',token);
  if(fromQuery||fromHash)history.replaceState(null,'',location.pathname);
  return token;
 }
@@ -96,6 +97,7 @@ $('profileForm').addEventListener('submit',async e=>{
    p_full_name:$('pname').value.trim(),p_phone:$('pphone').value.trim(),
    p_ktp_path:uploadedPath,p_invitation_token:inviteToken
   });if(error)throw error;
+  sessionStorage.removeItem('akbms_employee_invite_token');
   $('profileForm').classList.add('hidden');$('done').classList.remove('hidden');msg('Pendaftaran berhasil. Menunggu pemeriksaan Owner.');
  }catch(err){msg('Pendaftaran gagal: '+(err.message||String(err))+'. File KTP yang sudah terunggah dipertahankan agar Anda dapat mencoba kembali tanpa mengunggah ulang.',true)}
  finally{b.disabled=false;b.textContent='Kirim Pendaftaran'}
