@@ -163,4 +163,9 @@ A targeted body review of high-impact authenticated RPCs found several details t
 - An inactive actor cannot create POS transactions, close cash sessions, read cash reconciliation, or adjust warehouse stock.
 - Active Owner/Admin/Manager behavior remains unchanged for legitimate users.
 
-This is a targeted review of selected high-impact functions, not yet a complete semantic review of all 23 SECURITY DEFINER functions currently executable by `authenticated`. Remaining bodies still require individual review before the final migration is drafted.
+This is a targeted review of selected high-impact functions, not yet a complete semantic review of all 29 SECURITY DEFINER functions currently executable by `authenticated`. Remaining bodies still require individual review before the final migration is drafted.
+
+
+### Authenticated SECURITY DEFINER coverage count
+
+A catalog-wide query counted **29 public SECURITY DEFINER functions executable by `authenticated`**. Of these, only 3 function bodies contain a direct reference to `profiles`, 4 contain a direct reference to `employee_records`, and 14 contain the text token `is_active`. These are lexical inventory counts only: the `is_active` token may refer to a branch/product rather than a profile, and absence of a direct `profiles` reference may be safe only when a called authorization helper enforces active status. Since the current role helpers do not check profile active status, the 29-function set must be tested as a whole after the helper is hardened. Do not treat these counts as proof of vulnerability or safety.
