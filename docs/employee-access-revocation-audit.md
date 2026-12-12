@@ -19,8 +19,26 @@ This is a small current dataset, not proof that every authorization path is safe
 - The membership table's authenticated write policy is Owner-only. The membership read policy is self, global admin, or branch manager for the branch.
 - Employee record management/read policies rely on the same role helpers.
 - The `profiles` table has no authenticated UPDATE table grant in the inspected ACL (`authenticated=rxtm`), so the profile self-update RLS policy alone does not grant a user the ability to change `is_active` through PostgREST.
-- The employee-record trigger prevents ordinary authenticated writes to sensitive identity/resignation fields. There is no public archive/deactivation RPC in the inspected public schema.
+- The employee-record trigger prevents ordinary authenticated writes to sensitive identity/resignation fields. The project has an active `akbms-archive-employee` Edge Function (version 3); it is not a SQL RPC, so its implementation must be included in the security review.
 - The assignment helper `akbms_apply_employee_assignment` is executable by `service_role`, not by `authenticated`; its caller must be authenticated and authorized in the Edge Function before invoking it.
+
+## Existing archive Edge Function: critical gap
+
+The deployed `akbms-archive-employee` version 3 was inspected read-only. It verifies the caller JWT and allows Owner, global Manager, or the employee's branch Manager to archive a record. It then applies a long Auth ban (`876000h`) and separately updates `employee_records` to `resigned`.
+
+The function currently does **not**:
+- delete the target user's `branch_memberships`;
+- set the linked `profiles.is_active = false`;
+- perform the Auth ban and database status/membership changes in one transaction;
+- explicitly reject a target account that itself has an Owner membership.
+
+Consequences and risks:
+- Because role helpers and RLS policies rely on `branch_memberships`, a previously issued JWT may still satisfy database authorization after the Auth ban. The ban prevents future sign-in/token refresh but is not a substitute for removing database memberships.
+- If the Auth ban succeeds and the employee-record update fails, the account may be banned while its employee status remains active.
+- The function's current caller-role policy is broader than an Owner-only offboarding policy; the final rule must be an explicit product decision and must never allow a manager to disable an Owner.
+- The deployed function is active in production; it has not been changed during this audit.
+
+The existing function therefore cannot be treated as complete database access revocation. Until a tested replacement is deployed, do not rely on its success response alone as proof that every database permission has been revoked.
 
 ## Design decision
 
@@ -37,7 +55,7 @@ The future workflow should be one Owner-authorized, server-side operation that:
 8. Handles future schedules explicitly: preserve history and cancel only future unworked schedules, with a test proving no past schedule/attendance is deleted.
 9. Uses a separate reactivation operation. Reactivation must require an explicit branch and role, verify the employee record is eligible, set profile active, and restore exactly the approved membership—not silently restore old access.
 
-The Edge Function should also revoke/ban active Auth sessions as an additional layer if the supported Supabase Admin Auth operation is verified for this project. Database authorization must remain safe even if an old JWT is still presented: removed membership rows must cause role helpers and RLS policies to deny access immediately.
+The Edge Function should also revoke/ban active Auth sessions as an additional layer. The currently deployed function already applies a long Auth ban, but the database membership removal and status update must become atomic and the ban should happen only after the database transaction succeeds (or use a carefully tested compensating workflow). Database authorization must remain safe even if an old JWT is still presented: removed membership rows must cause role helpers and RLS policies to deny access immediately.
 
 ## Required follow-up audit before implementation
 
