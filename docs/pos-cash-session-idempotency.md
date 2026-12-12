@@ -33,3 +33,11 @@
 ## Rollback
 
 Do not restore the old five-argument RPC without retaining the open-cash-session and duplicate-submit protections. If rollback is required, keep the new database guard and restore a compatible POS client before changing RPC privileges.
+
+
+## Validation status
+
+- Static JavaScript syntax and top-level SQL parsing checks pass in GitHub Actions.
+- A disposable PostgreSQL 16 integration suite compiles the migration and tests exact retry behavior, payload mismatch rejection, cross-user key rejection, cash-session requirement, stock-shortage rollback, exactly-once stock deduction, and non-cash sales after cash close.
+- The test suite uses a minimal schema; full Supabase staging tests and true multi-session POS-versus-cash-close concurrency tests remain pending.
+- No production migration has been applied.
