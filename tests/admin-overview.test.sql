@@ -18,15 +18,15 @@ begin
   end if;
 
   if exists(select 1 from jsonb_array_elements(v_result->'employees') as t(value)
-            where t.value ? 'id' or x ? 'auth_user_id' or x ? 'branch_code') then
+            where t.value ? 'id' or t.value ? 'auth_user_id' or t.value ? 'branch_code') then
     raise exception 'Employee payload contains an unused identifier';
   end if;
   if exists(select 1 from jsonb_array_elements(v_result->'schedules') as t(value)
-            where t.value ? 'id' or x ? 'branch_code') then
+            where t.value ? 'id' or t.value ? 'branch_code') then
     raise exception 'Schedule payload contains an unused identifier';
   end if;
   if exists(select 1 from jsonb_array_elements(v_result->'attendance') as t(value)
-            where t.value ? 'id' or x ? 'latitude' or x ? 'longitude' or x ? 'branch_code') then
+            where t.value ? 'id' or t.value ? 'latitude' or t.value ? 'longitude' or t.value ? 'branch_code') then
     raise exception 'Attendance payload contains exact GPS or unused identifiers';
   end if;
   if exists(select 1 from jsonb_array_elements(v_result->'branch_stock') as t(value)
@@ -34,7 +34,7 @@ begin
     raise exception 'Branch stock payload contains unused branch code';
   end if;
   if exists(select 1 from jsonb_array_elements(v_result->'transfers') as t(value)
-            where t.value ? 'id' or x ? 'return_notes' or x ? 'branch_code') then
+            where t.value ? 'id' or t.value ? 'return_notes' or t.value ? 'branch_code') then
     raise exception 'Transfer payload contains unused fields';
   end if;
   if (v_result->'attendance'->0->>'location_accuracy_m')::numeric <> 8.5 then
