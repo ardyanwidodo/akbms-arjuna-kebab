@@ -19,6 +19,12 @@
 <p class="muted">Gunakan nomor Indonesia yang aktif. Pastikan nomor benar sebelum membuat tautan.</p>
 <button id="create" type="submit">Buat Tautan Undangan</button>
 </form>
+<section id="listSection" class="hidden">
+<h2>Undangan yang masih aktif</h2>
+<p class="muted">Anda dapat mencabut tautan yang belum digunakan. Undangan kedaluwarsa tetap ditolak meskipun statusnya masih menunggu.</p>
+<button id="refreshList" type="button" class="secondary">Perbarui Daftar Undangan</button>
+<div id="inviteList" class="muted" style="margin-top:10px">Memuat daftar…</div>
+</section>
 <section id="result" class="hidden">
 <p><b>Tautan undangan siap dibagikan.</b></p>
 <p class="muted" id="expiry"></p>
@@ -48,7 +54,7 @@ async function init(){
  if(re)throw re;
  const allowed=(r||[]).some(x=>(x.role==='owner'||x.role==='central_admin')&&x.branch_id===null);
  if(!allowed){msg('Akses ditolak. Hanya Owner dan Admin Pusat yang dapat membuat undangan.',true);return}
- $('form').classList.remove('hidden');msg('Akses diizinkan. Masukkan nomor WhatsApp calon karyawan.');
+ $('form').classList.remove('hidden');$('listSection').classList.remove('hidden');msg('Akses diizinkan. Masukkan nomor WhatsApp calon karyawan.');await refreshInvitations();
 }
 $('form').addEventListener('submit',async e=>{
  e.preventDefault();const phone=normalizePhone($('phone').value);
@@ -62,26 +68,51 @@ $('form').addEventListener('submit',async e=>{
   $('inviteLink').textContent=inviteUrl;
   $('expiry').textContent='Berlaku sampai '+new Date(data.expires_at).toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short'});
   $('form').classList.add('hidden');$('result').classList.remove('hidden');
-  msg('Undangan berhasil dibuat. Pilih WhatsApp atau SMS untuk membagikan tautan.');
+  msg('Undangan berhasil dibuat. Pilih WhatsApp atau SMS untuk membagikan tautan.');await refreshInvitations();
  }catch(err){msg('Pembuatan undangan gagal: '+(err.message||String(err)),true)}
  finally{b.disabled=false;b.textContent='Buat Tautan Undangan'}
 });
+async function revokeInvitation(id,button){
+ if(!id)return;button.disabled=true;button.textContent='Mencabut…';
+ try{
+  const {data,error}=await sb.functions.invoke('akbms-invite-employee',{body:{action:'revoke',invitation_id:id}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  msg(data.message||'Undangan berhasil dicabut.');await refreshInvitations();
+ }catch(err){msg('Tidak dapat mencabut undangan: '+(err.message||String(err)),true)}
+ finally{button.disabled=false;button.textContent='Cabut'}
+}
+async function refreshInvitations(){
+ const host=$('inviteList');host.textContent='Memuat daftar…';
+ const {data,error}=await sb.from('employee_invitations')
+  .select('id,phone,status,expires_at,created_at').eq('status','pending')
+  .not('phone','is',null).not('token_hash','is',null)
+  .order('created_at',{ascending:false}).limit(50);
+ if(error){host.textContent='Daftar undangan tidak dapat dimuat: '+error.message;return}
+ host.replaceChildren();
+ if(!data||!data.length){host.textContent='Belum ada undangan yang menunggu.';return}
+ for(const item of data){
+  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf0ed';
+  const info=document.createElement('div');info.style.cssText='min-width:0;overflow-wrap:anywhere';
+  const phone=document.createElement('b');phone.textContent=item.phone;phone.style.display='block';
+  const expiry=document.createElement('small');expiry.textContent='Berlaku sampai '+new Date(item.expires_at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});expiry.style.color='#66746a';
+  info.append(phone,expiry);
+  const btn=document.createElement('button');btn.type='button';btn.className='secondary';btn.style.cssText='width:auto;min-width:88px;margin:0;padding:8px';btn.textContent='Cabut';
+  btn.addEventListener('click',()=>revokeInvitation(item.id,btn));
+  row.append(info,btn);host.append(row);
+ }
+}
 function messageText(){return 'Halo! Anda diundang untuk mendaftar sebagai karyawan Arjuna Kebab melalui sistem AKBMS. Silakan buka tautan pribadi berikut dan selesaikan pendaftaran dalam 7 hari: '+inviteUrl+'\nTautan hanya untuk Anda dan hanya dapat digunakan satu kali.'}
 $('whatsapp').addEventListener('click',()=>{if(inviteUrl)window.location.href='https://wa.me/'+invitePhone+'?text='+encodeURIComponent(messageText())});
 $('sms').addEventListener('click',()=>{if(inviteUrl)window.location.href='sms:'+invitePhone+'?body='+encodeURIComponent(messageText())});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(inviteUrl);msg('Tautan berhasil disalin. Kirim hanya kepada calon karyawan yang dituju.')}catch{msg('Tidak dapat menyalin otomatis. Tekan lama tautan untuk menyalinnya.',true)}});
 $('revoke').addEventListener('click',async()=>{
  if(!invitationId)return;
- const b=$('revoke');b.disabled=true;b.textContent='Mencabut…';
- try{
-  const {data,error}=await sb.functions.invoke('akbms-invite-employee',{body:{action:'revoke',invitation_id:invitationId}});
-  if(error)throw error;if(data?.error)throw new Error(data.error);
-  inviteUrl='';msg(data.message||'Undangan dicabut. Tautan tidak dapat digunakan lagi.');
-  $('result').classList.add('hidden');$('form').classList.remove('hidden');
- }catch(err){msg('Tidak dapat mencabut undangan: '+(err.message||String(err)),true)}
- finally{b.disabled=false;b.textContent='Cabut Tautan Ini'}
+ const b=$('revoke');await revokeInvitation(invitationId,b);
+ inviteUrl='';invitationId='';
+ $('result').classList.add('hidden');$('form').classList.remove('hidden');
 });
-$('newInvite').addEventListener('click',()=>{inviteUrl='';invitePhone='';invitationId='';$('result').classList.add('hidden');$('form').classList.remove('hidden');$('phone').value='';msg('Masukkan nomor calon karyawan berikutnya.')});
+$('newInvite').addEventListener('click',()=>{inviteUrl='';invitePhone='';invitationId='';$('result').classList.add('hidden');$('form').classList.remove('hidden');$('phone').value='';msg('Masukkan nomor calon karyawan berikutnya.');refreshInvitations()});
+$('refreshList').addEventListener('click',refreshInvitations);
 init().catch(e=>msg(e.message||String(e),true));
 })();
 </script></body></html>
