@@ -67,3 +67,21 @@ This change addresses two data-integrity problems:
 - No existing schedule or employee data has been modified.
 - A disposable PostgreSQL 16 integration suite compiles the migration and tests atomic batch rollback, branch authorization, inactive employee rejection, profile synchronization, and linked email/branch protections. This uses a minimal test schema and is not a substitute for staging tests against the full Supabase schema.
 - Full Supabase staging execution, true concurrent-session tests, and end-to-end browser tests remain pending. A dedicated account-deactivation/access-revocation workflow remains a separate follow-up.
+
+
+## Security follow-up: prevent assignment from reactivating an inactive profile
+
+The assignment RPC is now replaced in this draft migration with a fail-closed version:
+
+- Requires the acting account to have an existing active profile before role checks.
+- Takes a transaction-scoped advisory lock keyed by the target Auth UUID, covering the case where no profile row exists yet.
+- Locks an existing target profile with `FOR UPDATE`.
+- Rejects any existing profile where `is_active IS NOT TRUE`; ordinary assignment cannot reactivate an inactive/orphaned account.
+- Updates name/phone on an existing active unassigned profile without touching its active flag.
+- Creates a new active profile only when no profile exists.
+- Keeps the existing branch/role, confirmed-email, duplicate-membership, and duplicate-employee checks.
+- Explicitly revokes default/public and anon execution, granting only authenticated callers.
+
+The disposable PostgreSQL fixtures and tests now cover three cases: inactive orphan denied with no membership created; brand-new Auth account with no profile can be assigned; existing active unassigned profile can be updated and assigned without toggling its active flag.
+
+The future offboarding transaction must take the same target-UID advisory lock before changing profile status or memberships. This migration alone does not implement offboarding or full active-profile enforcement across the six shared role helpers. Full Supabase staging and multi-session concurrency tests remain required.
