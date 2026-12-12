@@ -57,6 +57,27 @@ Deno.serve(async (req: Request) => {
     return json({ valid: true, phone: data.phone });
   }
 
+  if (body?.action === "resume") {
+    const token = String(body?.token || "");
+    if (token.length < 40 || token.length > 128) return json({ valid: false, error: "Tautan undangan tidak valid." }, 400);
+    const bearer = (req.headers.get("Authorization") || "").match(/^Bearer\\s+(.+)$/i)?.[1];
+    if (!bearer) return json({ valid: false, error: "Sesi akun diperlukan untuk melanjutkan pendaftaran." }, 401);
+    const caller = createClient(url, anon, { global: { headers: { Authorization: "Bearer " + bearer } } });
+    const { data: userData, error: userError } = await caller.auth.getUser();
+    if (userError || !userData.user) return json({ valid: false, error: "Sesi login tidak valid." }, 401);
+    const hash = await sha256(token);
+    const { data: invitation, error } = await admin.from("employee_invitations")
+      .select("phone,status,expires_at,invited_auth_user_id").eq("token_hash", hash).maybeSingle();
+    if (error) return json({ valid: false, error: "Tidak dapat memeriksa undangan." }, 500);
+    if (!invitation || invitation.status !== "pending" || new Date(invitation.expires_at).getTime() <= Date.now()) {
+      return json({ valid: false, error: "Undangan tidak berlaku, sudah digunakan, dicabut, atau kedaluwarsa." }, 404);
+    }
+    if (invitation.invited_auth_user_id !== userData.user.id) {
+      return json({ valid: false, error: "Undangan ini tidak terikat ke akun yang sedang login." }, 403);
+    }
+    return json({ valid: true, phone: invitation.phone });
+  }
+
   if (body?.action === "register") {
     const token = String(body?.token || "");
     const fullName = String(body?.full_name || "").trim();
