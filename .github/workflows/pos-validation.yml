@@ -1,0 +1,58 @@
+name: POS validation
+
+on:
+  pull_request:
+    paths:
+      - "AKBMS_Modul_POS_Kasir.html"
+      - "supabase/migrations/*pos_cash_session_idempotency.sql"
+      - "docs/pos-cash-session-idempotency.md"
+      - ".github/workflows/pos-validation.yml"
+  push:
+    branches:
+      - feature/pos-cash-session-idempotency
+    paths:
+      - "AKBMS_Modul_POS_Kasir.html"
+      - "supabase/migrations/*pos_cash_session_idempotency.sql"
+      - "docs/pos-cash-session-idempotency.md"
+      - ".github/workflows/pos-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check inline POS JavaScript
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("AKBMS_Modul_POS_Kasir.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script\s*>", html, re.I | re.S)
+          inline = [script for script in scripts if script.strip()]
+          if not inline:
+              raise SystemExit("No inline JavaScript found in POS page")
+          Path("/tmp/akbms-pos.js").write_text(inline[-1], encoding="utf-8")
+          PY
+          node --check /tmp/akbms-pos.js
+      - name: Parse POS migration SQL
+        run: |
+          python3 -m pip install --quiet pglast
+          python3 - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          sql = Path("supabase/migrations/20261213000200_pos_cash_session_idempotency.sql").read_text(encoding="utf-8")
+          statements = parse_sql(sql)
+          if len(statements) < 9:
+              raise SystemExit(f"Unexpectedly few SQL statements parsed: {len(statements)}")
+          for required in ("idempotency_key", "idempotency_payload_hash", "extensions.digest", "FOR UPDATE", "cash_sessions", "ON CONFLICT"):
+              if required not in sql:
+                  raise SystemExit(f"Required POS safeguard missing: {required}")
+          print(f"Parsed {len(statements)} top-level SQL statements.")
+          PY
