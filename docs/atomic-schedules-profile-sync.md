@@ -18,6 +18,7 @@ This change addresses two data-integrity problems:
 - Add `akbms_update_employee_master(...)` to update the employee record and linked profile in one transaction.
 - Linked employee names and phone numbers are synchronized to `profiles`.
 - The email on a linked employee record must match the Auth account email; Data Master cannot silently change login identity.
+- Status changes for a linked login account are blocked in this general edit flow. The existing role/attendance checks do not consistently use `employment_status`; a separate access-deactivation workflow must be completed before linked staff can safely be marked inactive.
 - A linked employee's branch assignment remains controlled by the existing assignment workflow.
 - Unlinked employee records can be moved only to a branch the caller is allowed to manage.
 - Resigned records remain controlled by the separate archive workflow.
@@ -52,6 +53,7 @@ This change addresses two data-integrity problems:
 - Editing a linked employee's full name updates both `employee_records.full_name` and `profiles.full_name`.
 - Editing a linked employee's phone updates both `employee_records.phone` and `profiles.phone`.
 - An email different from the linked Auth account email is rejected.
+- Changing a linked employee from active to inactive through the general edit RPC is rejected.
 - Changing the branch of a linked employee through this form is rejected.
 - A branch manager cannot edit an employee record outside their branch.
 - An unlinked employee can be moved only to a branch within the caller's authority.
@@ -64,4 +66,4 @@ This change addresses two data-integrity problems:
 - No production migration has been applied.
 - No existing schedule or employee data has been modified.
 - A disposable PostgreSQL 16 integration suite compiles the migration and tests atomic batch rollback, branch authorization, inactive employee rejection, profile synchronization, and linked email/branch protections. This uses a minimal test schema and is not a substitute for staging tests against the full Supabase schema.
-- Full Supabase staging execution, true concurrent-session tests, and end-to-end browser tests remain pending.
+- Full Supabase staging execution, true concurrent-session tests, and end-to-end browser tests remain pending. A dedicated account-deactivation/access-revocation workflow remains a separate follow-up.
