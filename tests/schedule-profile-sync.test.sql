@@ -261,3 +261,64 @@ $test$;
 
 reset role;
 select 'schedule-profile-sync tests passed' as result;
+
+
+-- Ordinary assignment rejects an inactive orphan profile without reactivating it.
+do $test$
+begin
+  begin
+    perform public.akbms_assign_employee(
+      '00000000-0000-0000-0000-000000000007',
+      'Inactive Orphan', '080000000007',
+      '10000000-0000-0000-0000-000000000001', 'employee'
+    );
+    raise exception 'EXPECTED_INACTIVE_ASSIGNMENT_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_INACTIVE_ASSIGNMENT_REJECTION' then raise; end if;
+  end;
+  if (select is_active from public.profiles where id='00000000-0000-0000-0000-000000000007') is not false then
+    raise exception 'Inactive profile was reactivated by ordinary assignment';
+  end if;
+  if exists (select 1 from public.branch_memberships where user_id='00000000-0000-0000-0000-000000000007') then
+    raise exception 'Inactive profile received a branch membership';
+  end if;
+end;
+$test$;
+
+-- A genuinely new Auth user without a profile can be assigned.
+select public.akbms_assign_employee(
+  '00000000-0000-0000-0000-000000000008',
+  'New Account', '080000000008',
+  '10000000-0000-0000-0000-000000000001', 'employee'
+);
+
+do $test$
+begin
+  if not exists (
+    select 1 from public.profiles
+    where id='00000000-0000-0000-0000-000000000008' and is_active is true
+  ) then raise exception 'New account profile was not created as active'; end if;
+  if not exists (
+    select 1 from public.branch_memberships
+    where user_id='00000000-0000-0000-0000-000000000008'
+      and branch_id='10000000-0000-0000-0000-000000000001' and role='employee'
+  ) then raise exception 'New account membership was not created'; end if;
+end;
+$test$;
+
+-- An existing active orphan profile may be assigned without changing its active flag.
+select public.akbms_assign_employee(
+  '00000000-0000-0000-0000-000000000009',
+  'Active Orphan Assigned', '080000000009',
+  '10000000-0000-0000-0000-000000000001', 'employee'
+);
+
+do $test$
+begin
+  if not exists (
+    select 1 from public.profiles
+    where id='00000000-0000-0000-0000-000000000009'
+      and is_active is true and full_name='Active Orphan Assigned'
+  ) then raise exception 'Existing active profile was not safely updated'; end if;
+end;
+$test$;
