@@ -138,3 +138,29 @@ Do not blindly add a broad `auth.uid()` predicate to every policy: several polic
 5. Ensure active-profile validation is applied to service-role helper functions that accept a target user UUID, not just the current user's RLS policies.
 
 This pass did not apply SQL, alter a policy/function, deploy an Edge Function, or change production data. The full 43-function body review and staging tests remain prerequisites to implementation.
+
+
+## Targeted SECURITY DEFINER body review: additional findings
+
+A targeted body review of high-impact authenticated RPCs found several details that must shape the implementation and tests:
+
+- `akbms_admin_read_overview()` checks for an Owner or Admin Pusat membership directly. It does not check `profiles.is_active`. Removing the target's global membership blocks this path, but an explicit active-profile guard is still required as defense in depth.
+- `akbms_get_financial_report(...)` computes Owner/global Manager/branch Manager booleans directly from `branch_memberships`, without checking the actor's profile active status. Add an active-actor check before reading report views; do not rely on Auth ban.
+- `akbms_assign_employee(...)` verifies the actor's Owner/Manager memberships directly. It then upserts the target profile with `is_active = true`. It also rejects targets that already have memberships or an `employee_records.auth_user_id` link. The upsert is therefore a possible reactivation path for an inactive/orphan profile that has no current employee link. The future implementation must reject an existing inactive profile in ordinary assignment and require the dedicated Owner reactivation flow.
+- `akbms_complete_employee_onboarding(...)` is a SECURITY DEFINER self-onboarding function that sets the caller's profile active. It blocks accounts that already have an employee link or membership, but the new invitation-only onboarding path must replace/revoke the legacy self-onboarding endpoint as planned in PR #1. Its legacy path must not be allowed to reactivate a previously offboarded account.
+- `akbms_create_pos_transaction(...)` checks `can_operate_pos_branch(p_branch_id)`; therefore a fail-closed active-profile check in the role helper is necessary, and the RPC should also explicitly reject inactive actors as defense in depth.
+- `akbms_finish_cash_session(...)` and `akbms_get_cash_reconciliation(...)` check branch-management/global-admin helper predicates. They inherit the same need for active-profile-aware helpers.
+- `akbms_adjust_warehouse_stock(...)` checks Owner/global Manager helper predicates; it also inherits the active-profile requirement.
+- `akbms_record_attendance(...)` directly queries membership rows for the caller and must explicitly reject inactive profiles before accepting attendance.
+- `akbms_generate_payroll(...)` must check the actor is active and filter its staff set by active profile and active employment status. Removing memberships is necessary but should not be the only safeguard.
+
+### Additional acceptance tests
+
+- An inactive profile cannot be silently set active by `akbms_assign_employee`; it must go through the dedicated Owner reactivation operation.
+- A former employee cannot use legacy self-onboarding to restore their own profile or create a new employee record.
+- An inactive Owner/Admin/Manager with a still-valid JWT is rejected by the admin overview and financial report RPCs even if a stale membership row is deliberately present in the test fixture.
+- An inactive employee cannot submit attendance or participate in payroll even if a stale membership row is deliberately present in the test fixture.
+- An inactive actor cannot create POS transactions, close cash sessions, read cash reconciliation, or adjust warehouse stock.
+- Active Owner/Admin/Manager behavior remains unchanged for legitimate users.
+
+This is a targeted review of selected high-impact functions, not yet a complete semantic review of all 23 SECURITY DEFINER functions currently executable by `authenticated`. Remaining bodies still require individual review before the final migration is drafted.
