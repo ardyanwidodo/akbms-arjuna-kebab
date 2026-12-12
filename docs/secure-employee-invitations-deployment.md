@@ -24,6 +24,7 @@ Schedule a short maintenance window and pause new employee invitations while the
 - Owner/Admin Pusat create and revoke actions are authenticated server-side. UI visibility is not treated as authorization.
 - The messaging action is manual: WhatsApp/SMS opens with a prefilled message; the sender must press Send.
 - The link is a bearer credential, not phone-number OTP verification. Anyone who receives a forwarded link may attempt to use it; instruct the recipient not to share it. A future OTP step would require a configured SMS verification provider and may incur charges.
+- Normal replacement of a still-pending invitation carries forward an account reservation so interrupted signup can resume. If you suspect the old link was forwarded or compromised, revoke it first in the invitation list, then create a new invitation; this deliberately does not carry the old account reservation forward.
 
 ## Manual test cases
 
