@@ -192,3 +192,7 @@ insert into public.employee_records(
   ('Employee B', '080000000005', 'employee-b@example.test', 'Crew',
    '10000000-0000-0000-0000-000000000002', 'active',
    '00000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000001');
+
+grant usage on schema public to authenticated;
+grant all privileges on all tables in schema public to authenticated;
+grant usage on type public.akbms_role to authenticated;
