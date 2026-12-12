@@ -14,6 +14,7 @@ on:
       - feature/secure-employee-invitations
     paths:
       - "AKBMS_Daftar_Karyawan.html"
+      - "docs/secure-employee-invitations-deployment.md"
       - "AKBMS_Login.html"
       - "supabase/functions/akbms-invite-employee/**"
       - "supabase/migrations/*secure_employee_invitations.sql"
