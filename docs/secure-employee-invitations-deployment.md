@@ -10,7 +10,7 @@ Schedule a short maintenance window and pause new employee invitations while the
 
 1. Review and apply `supabase/migrations/202612130001_secure_employee_invitations.sql` to the intended Supabase project.
 2. Deploy `supabase/functions/akbms-invite-employee/index.ts` as Edge Function `akbms-invite-employee` with **Verify JWT disabled**. The function handles authentication itself for create/revoke actions by validating the bearer token with Supabase Auth and checking `akbms_is_global_admin`. The public validate action only reveals the destination phone to a caller who already has the high-entropy invitation token.
-3. In Supabase Auth URL Configuration, allow the callback URL `https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Login.html?invite=*` (or an appropriately narrow wildcard covering that exact page and query parameter). Keep the existing Site URL and other required redirect URLs unchanged.
+3. In Supabase Auth URL Configuration, allow the callback URL `https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Login.html?invite=*` (or an appropriately narrow wildcard covering that exact page and query parameter). Keep the existing Site URL and other required redirect URLs unchanged. This invitation flow no longer depends on an email-confirmation callback.
 4. Publish the updated `AKBMS_Login.html`, `AKBMS_Daftar_Karyawan.html`, and `AKBMS_Undang_Karyawan.html` together. Do not publish only one page from this flow.
 5. Verify the live flow with a dedicated test phone number and test email before inviting real employees.
 
@@ -20,7 +20,7 @@ Schedule a short maintenance window and pause new employee invitations while the
 - Only the SHA-256 hash is stored in `employee_invitations.token_hash`; the raw token is delivered in the invitation URL.
 - The invitation URL uses a URL fragment on first delivery, so the token is not sent in the initial HTTP request to GitHub Pages.
 - Invitations expire after seven days and can be accepted once. A new invitation to the same phone revokes its prior pending invitation atomically.
-- The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, a verified email, matching phone digits, an unassigned auth account, and a private KTP object owned by that account.
+- The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, a confirmed Auth email flag set by the trusted registration Edge Function, matching phone digits, an unassigned auth account, and a private KTP object owned by that account. The registration function creates the Auth user with `email_confirm: true`; the candidate does not receive or need an email verification link. The email address is therefore not independently verified as belonging to the candidate.
 - Owner/Admin Pusat create and revoke actions are authenticated server-side. UI visibility is not treated as authorization.
 - The messaging action is manual: WhatsApp/SMS opens with a prefilled message; the sender must press Send.
 - The link is a bearer credential, not phone-number OTP verification. Anyone who receives a forwarded link may attempt to use it; instruct the recipient not to share it. A future OTP step would require a configured SMS verification provider and may incur charges.
@@ -31,13 +31,13 @@ Schedule a short maintenance window and pause new employee invitations while the
 - Admin Pusat can create and revoke; branch manager and employee cannot.
 - Invalid, expired, revoked, already accepted, and random tokens are rejected.
 - A candidate with a different phone number is rejected by the database RPC.
-- An unverified email cannot complete onboarding.
+- The registration Edge Function creates the account with `email_confirm: true` without sending a verification email; verify that no confirmation email is required and the candidate can proceed immediately.
 - An already assigned account cannot complete onboarding.
 - A valid invitation and verified, unassigned account can submit once; a second acceptance attempt fails.
 - The old three-argument `akbms_complete_employee_onboarding` call fails.
 - KTP upload remains private and cannot be read by the candidate after upload through public URLs.
 - Two simultaneous invitation creations for one phone result in at most one pending invitation.
-- Test the email-confirmation round trip on Android Chrome, including opening the confirmation email in a separate browser tab/device.
+- Test direct account creation and immediate session establishment on Android Chrome; confirm no confirmation email is sent or required.
 
 ## Rollback considerations
 
