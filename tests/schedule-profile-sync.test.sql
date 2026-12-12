@@ -107,6 +107,33 @@ begin
 end;
 $test$;
 
+-- A linked employee cannot be marked inactive through the general edit RPC.
+do $test$
+declare
+  v_employee_id uuid;
+begin
+  select id into v_employee_id from public.employee_records
+  where auth_user_id = '00000000-0000-0000-0000-000000000003';
+
+  begin
+    perform public.akbms_update_employee_master(
+      v_employee_id, 'Employee A updated', '081234567890', 'employee-a@example.test',
+      'Senior Crew', '10000000-0000-0000-0000-000000000001', 'inactive', 'Try to deactivate'
+    );
+    raise exception 'EXPECTED_LINKED_STATUS_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_LINKED_STATUS_REJECTION' then raise; end if;
+  end;
+
+  if not exists (
+    select 1 from public.employee_records
+    where id = v_employee_id and employment_status = 'active'
+  ) then
+    raise exception 'Linked employee status changed despite rejection';
+  end if;
+end;
+$test$;
+
 -- A mismatched login email and a linked branch reassignment must be rejected.
 do $test$
 declare
