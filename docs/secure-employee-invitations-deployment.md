@@ -19,7 +19,7 @@ Schedule a short maintenance window and pause new employee invitations while the
 - The invitation token is generated from 32 cryptographically random bytes.
 - Only the SHA-256 hash is stored in `employee_invitations.token_hash`; the raw token is delivered in the invitation URL.
 - The invitation URL uses a URL fragment on first delivery, so the token is not sent in the initial HTTP request to GitHub Pages.
-- Invitations expire after seven days and can be accepted once. A new invitation to the same phone revokes its prior pending invitation atomically.
+- Invitations expire after seven days and can be accepted once. A new invitation to the same phone revokes its prior pending invitation atomically. If an account was already created for that pending invitation but onboarding was not completed, its account reservation is carried to the replacement link so the candidate can resume with the same login credentials.
 - The old three-argument onboarding RPC is deliberately closed. The new onboarding RPC requires the token, matching phone digits, an unassigned auth account reserved to that exact invitation, and a private KTP object owned by that account. The registration function creates the Auth user with `email_confirm: true`; the candidate does not receive or need an email verification link. This Auth flag is set by the trusted server and does not prove that the candidate owns the mailbox. At account creation, the invitation is reserved to that Auth user ID; the onboarding RPC rejects attempts from a different or unreserved account.
 - Owner/Admin Pusat create and revoke actions are authenticated server-side. UI visibility is not treated as authorization.
 - The messaging action is manual: WhatsApp/SMS opens with a prefilled message; the sender must press Send.
@@ -32,6 +32,8 @@ Schedule a short maintenance window and pause new employee invitations while the
 - Invalid, expired, revoked, already accepted, and random tokens are rejected.
 - A candidate with a different phone number is rejected by the database RPC.
 - The registration Edge Function creates the account with `email_confirm: true` without sending a verification email, reserves the invitation to that Auth user, and establishes a session; verify that the candidate can proceed immediately.
+- Retry registration after simulating a lost response; the same reserved account should be signed in rather than duplicated.
+- Create a replacement invitation after account creation but before KTP submission; the new link should retain the account reservation and allow the same credentials to resume.
 - An already assigned account cannot complete onboarding.
 - An account not reserved to the invitation cannot complete onboarding.
 - If the candidate reloads the registration page after account creation, the same browser tab resumes only when the current session belongs to the account reserved by that invitation.
