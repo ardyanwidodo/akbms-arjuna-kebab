@@ -61,6 +61,25 @@ begin
   end if;
 end;
 $test$;
+do $test$
+begin
+  begin
+    insert into storage.objects(bucket_id, name, owner_id) values
+      ('employee-ktp', '00000000-0000-0000-0000-000000000003/forged.pdf',
+       '00000000-0000-0000-0000-000000000002');
+    raise exception 'EXPECTED_OTHER_FOLDER_DENIAL';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into storage.objects(bucket_id, name, owner_id) values
+      ('employee-ktp', '00000000-0000-0000-0000-000000000002/forged-owner.pdf',
+       '00000000-0000-0000-0000-000000000003');
+    raise exception 'EXPECTED_OWNER_MISMATCH_DENIAL';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$test$;
+
 insert into storage.objects(bucket_id, name, owner_id) values
   ('employee-ktp', '00000000-0000-0000-0000-000000000002/ktp.pdf',
    '00000000-0000-0000-0000-000000000002');
@@ -107,6 +126,13 @@ begin
   ) then
     raise exception 'Accepted invitation must not remain visible to the invitee';
   end if;
+  begin
+    insert into storage.objects(bucket_id, name, owner_id) values
+      ('employee-ktp', '00000000-0000-0000-0000-000000000002/extra.pdf',
+       '00000000-0000-0000-0000-000000000002');
+    raise exception 'EXPECTED_ACCEPTED_INVITE_UPLOAD_DENIAL';
+  exception when insufficient_privilege then null;
+  end;
 end;
 $test$;
 
