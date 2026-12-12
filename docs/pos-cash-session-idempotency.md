@@ -41,3 +41,8 @@ Do not restore the old five-argument RPC without retaining the open-cash-session
 - A disposable PostgreSQL 16 integration suite compiles the migration and tests exact retry behavior, payload mismatch rejection, cross-user key rejection, cash-session requirement, stock-shortage rollback, exactly-once stock deduction, and non-cash sales after cash close.
 - The test suite uses a minimal schema; full Supabase staging tests and true multi-session POS-versus-cash-close concurrency tests remain pending.
 - No production migration has been applied.
+
+
+## Cash-session creation permissions
+
+Cash sessions are created by the scheduled database job at 03:00 WIB with opening cash fixed at Rp0. The POS page does not create sessions directly. The migration therefore revokes authenticated direct INSERT on `cash_sessions` and removes the broad manager INSERT policy. This prevents a client from forging session status, opening/closing timestamps, actor IDs, counted cash, expected cash, or variance. The scheduled SECURITY DEFINER opener remains the trusted creation path; the POS transaction RPC only reads/locks the open session.
