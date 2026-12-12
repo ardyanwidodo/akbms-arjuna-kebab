@@ -246,6 +246,20 @@ grant execute on function public.akbms_complete_employee_onboarding(text,text,te
   if p_invited_by is null or not exists(select 1 from auth.users where id=p_invited_by) then
     raise exception 'Pembuat undangan tidak valid.';
   end if;
+  if exists (
+    select 1 from public.employee_records er
+    where (
+      case
+        when left(regexp_replace(coalesce(er.phone,''),'[^0-9]','','g'),1)='0'
+          then '62'||substr(regexp_replace(coalesce(er.phone,''),'[^0-9]','','g'),2)
+        when left(regexp_replace(coalesce(er.phone,''),'[^0-9]','','g'),1)='8'
+          then '62'||regexp_replace(coalesce(er.phone,''),'[^0-9]','','g')
+        else regexp_replace(coalesce(er.phone,''),'[^0-9]','','g')
+      end
+    ) = p_phone
+  ) then
+    raise exception 'Nomor ini sudah tercatat pada data karyawan. Periksa Data Master sebelum membuat akun baru.';
+  end if;
   if p_expires_at <= now() or p_expires_at > now() + interval '7 days 1 minute' then
     raise exception 'Masa berlaku undangan tidak valid.';
   end if;
