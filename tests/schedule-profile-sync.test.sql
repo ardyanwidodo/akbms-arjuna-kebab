@@ -198,6 +198,52 @@ begin
 end;
 $test$;
 
+
+-- Direct INSERT is retained only for unlinked employee master rows and must
+-- attribute creation to the authenticated manager. Account linking remains
+-- exclusively in the invitation/onboarding flow.
+insert into public.employee_records(
+  full_name, branch_id, employment_status, auth_user_id, created_by
+) values (
+  'New Unlinked Employee',
+  '10000000-0000-0000-0000-000000000001',
+  'active',
+  null,
+  auth.uid()
+);
+
+do $test$
+begin
+  begin
+    insert into public.employee_records(
+      full_name, branch_id, employment_status, auth_user_id, created_by
+    ) values (
+      'Spoofed Creator',
+      '10000000-0000-0000-0000-000000000001',
+      'active',
+      null,
+      '00000000-0000-0000-0000-000000000001'
+    );
+    raise exception 'EXPECTED_CREATOR_MISMATCH_REJECTION';
+  exception when insufficient_privilege then null;
+  end;
+
+  begin
+    insert into public.employee_records(
+      full_name, branch_id, employment_status, auth_user_id, created_by
+    ) values (
+      'Direct Linked Account',
+      '10000000-0000-0000-0000-000000000001',
+      'active',
+      '00000000-0000-0000-0000-000000000003',
+      auth.uid()
+    );
+    raise exception 'EXPECTED_DIRECT_LINK_REJECTION';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$test$;
+
 -- The current manager page deletes a schedule directly; branch scope remains enforced.
 do $test$
 declare
