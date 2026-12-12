@@ -63,4 +63,4 @@ This change addresses two data-integrity problems:
 - This is a draft implementation only.
 - No production migration has been applied.
 - No existing schedule or employee data has been modified.
-- Staging execution, concurrency tests, and end-to-end browser tests remain pending.
+- Staging execution, concurrency tests, and end-to-end browser tests remain pending. Static CI validates page syntax and top-level SQL parsing; it does not execute PL/pgSQL bodies or prove database behavior.
