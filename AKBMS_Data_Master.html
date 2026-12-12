@@ -157,9 +157,7 @@ async function openStaffDetail(r){
     connect.addEventListener('click',async()=>{
      connect.disabled=true;connect.textContent='Menghubungkan…';
      const branchId=$('detailBranch').value||null;if(!branchId&&$('detailRole').value==='employee'){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
-     const {error:saveBranchError}=await sb.functions.invoke('akbms-update-employee-assignment',{body:{employee_id:r.id,branch_id:branchId,role:$('detailRole').value}});
-     if(saveBranchError){show('Gagal menyimpan penempatan: '+saveBranchError.message,true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
-     const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:sel.value,role:$('detailRole').value}});
+     const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:sel.value,branch_id:branchId,role:$('detailRole').value}});
      if(linkError||linked?.error){show('Gagal menghubungkan akun: '+(linked?.error||linkError?.message||'Kesalahan tidak diketahui'),true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      show('Akun AKBMS berhasil dihubungkan.');await load();const fresh=employeeRows.find(x=>x.id===r.id);if(fresh)await openStaffDetail(fresh);
     });
