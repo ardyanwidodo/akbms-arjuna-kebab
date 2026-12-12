@@ -169,3 +169,8 @@ This is a targeted review of selected high-impact functions, not yet a complete 
 ### Authenticated SECURITY DEFINER coverage count
 
 A catalog-wide query counted **29 public SECURITY DEFINER functions executable by `authenticated`**. Of these, only 3 function bodies contain a direct reference to `profiles`, 4 contain a direct reference to `employee_records`, and 14 contain the text token `is_active`. These are lexical inventory counts only: the `is_active` token may refer to a branch/product rather than a profile, and absence of a direct `profiles` reference may be safe only when a called authorization helper enforces active status. Since the current role helpers do not check profile active status, the 29-function set must be tested as a whole after the helper is hardened. Do not treat these counts as proof of vulnerability or safety.
+
+
+### Direct-membership authorization routines identified
+
+Within the 29 authenticated-executable SECURITY DEFINER functions, these routines read `branch_memberships` directly rather than relying solely on the common role helper: `akbms_admin_read_overview`, `akbms_assign_employee`, `akbms_complete_employee_onboarding`, `akbms_create_branch`, `akbms_generate_central_payroll`, `akbms_generate_payroll`, `akbms_get_financial_report`, `akbms_record_attendance`, `akbms_set_central_employee_pay`, and `akbms_set_employee_pay`. Their actor checks must each be reviewed for active-profile enforcement; changing the common role helpers alone will not protect these direct membership queries. Other authenticated routines generally call one or more of the common role helpers, but still require regression tests because they run as SECURITY DEFINER.
