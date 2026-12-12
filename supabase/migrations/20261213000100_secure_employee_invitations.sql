@@ -350,5 +350,6 @@ create policy employee_ktp_upload_pending_invite
   with check (
     bucket_id = 'employee-ktp'
     and (storage.foldername(name))[1] = auth.uid()::text
+    and owner_id = auth.uid()::text
     and public.akbms_can_use_pending_employee_invitation()
   );
