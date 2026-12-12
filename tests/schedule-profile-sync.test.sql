@@ -199,12 +199,19 @@ end;
 $test$;
 
 -- The current manager page deletes a schedule directly; branch scope remains enforced.
-delete from public.employee_schedules
-where employee_user_id='00000000-0000-0000-0000-000000000003'
-  and work_date='2099-01-02';
-if not found then
-  raise exception 'Manager could not delete a schedule in the managed branch';
-end if;
+do $test$
+declare
+  v_deleted integer;
+begin
+  delete from public.employee_schedules
+  where employee_user_id='00000000-0000-0000-0000-000000000003'
+    and work_date='2099-01-02';
+  get diagnostics v_deleted = row_count;
+  if v_deleted <> 1 then
+    raise exception 'Manager could not delete a schedule in the managed branch';
+  end if;
+end;
+$test$;
 
 reset role;
 select 'schedule-profile-sync tests passed' as result;
