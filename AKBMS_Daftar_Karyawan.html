@@ -9,7 +9,7 @@
 <form id="signupForm" class="hidden">
 <label>Nama lengkap sesuai KTP</label><input id="name" maxlength="120" required autocomplete="name">
 <label>Nomor telepon / WhatsApp tujuan undangan</label><input id="phone" type="tel" maxlength="30" required readonly autocomplete="tel">
-<label>Email aktif milik sendiri</label><input id="email" type="email" required autocomplete="email" placeholder="nama@email.com">
+<label>Email untuk login akun AKBMS</label><input id="email" type="email" required autocomplete="email" placeholder="nama@email.com">
 <label>Buat password (minimal 8 karakter)</label><input id="password" type="password" minlength="8" required autocomplete="new-password">
 <label>Ulangi password</label><input id="confirm" type="password" minlength="8" required autocomplete="new-password">
 <button id="signupBtn" type="submit">Daftar Akun</button>
@@ -49,7 +49,7 @@ async function init(){
  sb=window.supabase.createClient(URL,KEY);
  await validateInvite();
  const {data,error}=await sb.auth.getSession();if(error)throw error;session=data.session;
- if(!session){$('signupForm').classList.remove('hidden');msg('Undangan valid. Isi data akun dan gunakan email aktif milik sendiri.');return}
+ if(!session){$('signupForm').classList.remove('hidden');msg('Undangan valid. Isi email untuk login dan buat password akun AKBMS.');return}
  const {data:existing,error:ee}=await sb.from('employee_records').select('id').eq('auth_user_id',session.user.id).maybeSingle();if(ee)throw ee;
  const {data:membership,error:me}=await sb.from('branch_memberships').select('user_id').eq('user_id',session.user.id).limit(1);if(me)throw me;
  if(existing||(membership&&membership.length)){msg('Akun ini sudah memiliki akses AKBMS dan tidak dapat dipakai untuk pendaftaran karyawan baru.',true);return}
