@@ -18,6 +18,8 @@ This is a small current dataset, not proof that every authorization path is safe
 - `akbms_record_attendance()` also authorizes from membership rows and currently does not check the linked employee record/profile status.
 - The membership table's authenticated write policy is Owner-only. The membership read policy is self, global admin, or branch manager for the branch.
 - Employee record management/read policies rely on the same role helpers.
+- Several operational RLS policies grant direct self-access independent of membership: `attendance_records` SELECT by `employee_user_id = auth.uid()`, `employee_schedules` SELECT by `employee_user_id = auth.uid()`, `payroll_items` SELECT by `employee_user_id = auth.uid()`, `payroll_runs` through the user's payroll item, `profiles` SELECT for self, and `employee_invitations` SELECT for the invited Auth user. These paths need an active-account predicate too; deleting memberships alone is not sufficient to close every self-scoped read.
+- Storage policies also allow an authenticated user to read and upload their own `attendance-photos` and upload to their own `employee-ktp` folder without checking `profiles.is_active`. The attendance photo policy additionally permits manager/global-admin reads. These must be reviewed so an old JWT cannot continue self-scoped storage access after deactivation.
 - The `profiles` table has no authenticated UPDATE table grant in the inspected ACL (`authenticated=rxtm`), so the profile self-update RLS policy alone does not grant a user the ability to change `is_active` through PostgREST.
 - The employee-record trigger prevents ordinary authenticated writes to sensitive identity/resignation fields. The project has an active `akbms-archive-employee` Edge Function (version 3); it is not a SQL RPC, so its implementation must be included in the security review.
 - The assignment helper `akbms_apply_employee_assignment` is executable by `service_role`, not by `authenticated`; its caller must be authenticated and authorized in the Edge Function before invoking it.
@@ -42,9 +44,9 @@ The existing function therefore cannot be treated as complete database access re
 
 ## Design decision
 
-A status flag by itself is not a revocation mechanism. The first database-level revocation boundary must be the removal of the target user's `branch_memberships` in the same transaction that changes the linked employee/profile status.
+A status flag by itself is not a revocation mechanism. The database-level revocation boundary must combine removal of the target user's `branch_memberships`, status changes, and active-account guards on self-scoped RLS/storage policies. Removing memberships alone is insufficient because several policies grant direct self-access.
 
-The future workflow should be one Owner-authorized, server-side operation that:
+The future workflow should be one Owner-authorized, server-side operation, combined with active-account RLS/storage guards, that:
 1. Derives the actor from a verified JWT in the Edge Function; never trusts a caller-supplied actor UUID.
 2. Locks the employee record and linked profile row to prevent concurrent reassignment/deactivation.
 3. Refuses to deactivate the Owner account, a global Owner membership, or an employee record that is not linked to the requested Auth user.
@@ -70,7 +72,7 @@ The Edge Function should also revoke/ban active Auth sessions as an additional l
 
 - Owner can deactivate an ordinary employee and a branch manager; non-Owner cannot.
 - Owner cannot deactivate their own account or remove the final Owner membership.
-- A deactivated user with a previously issued JWT cannot read protected branch data, create POS transactions, record attendance, manage schedules, or run payroll.
+- A deactivated user with a previously issued JWT cannot read protected branch data or self-scoped attendance/schedules/payroll/profile/invitation data, upload/read private storage objects, create POS transactions, record attendance, manage schedules, or run payroll.
 - All branch memberships are removed atomically with status changes; injected failures roll back the entire operation.
 - Historical sales, cash, stock, attendance, schedules, payroll, and private documents remain intact.
 - Future schedule cancellation is bounded and auditable.
