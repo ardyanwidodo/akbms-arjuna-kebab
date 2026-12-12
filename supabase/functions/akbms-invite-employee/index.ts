@@ -70,6 +70,19 @@ Deno.serve(async (req: Request) => {
   try { phone = normalizePhone(body?.phone); }
   catch (e) { return json({ error: (e as Error).message }, 400); }
 
+  if (body?.action === "revoke") {
+    const invitationId = String(body?.invitation_id || "");
+    if (!/^[0-9a-f-]{36}$/i.test(invitationId)) return json({ error: "ID undangan tidak valid." }, 400);
+    const { data: revoked, error: revokeError } = await admin.from("employee_invitations")
+      .update({ status: "revoked" }).eq("id", invitationId).eq("status", "pending")
+      .select("id").maybeSingle();
+    if (revokeError) return json({ error: "Gagal mencabut undangan." }, 500);
+    if (!revoked) return json({ error: "Undangan tidak ditemukan, sudah digunakan, atau sudah dicabut." }, 404);
+    return json({ success: true, message: "Tautan undangan berhasil dicabut." });
+  }
+
+  if (body?.action && body.action !== "create") return json({ error: "Aksi tidak dikenal." }, 400);
+
   const token = randomToken();
   const tokenHash = await sha256(token);
   const now = new Date();
@@ -78,16 +91,16 @@ Deno.serve(async (req: Request) => {
     .update({ status: "revoked" }).eq("phone", phone).eq("status", "pending");
   if (revokeError) return json({ error: "Undangan lama tidak dapat diperbarui. Tidak ada undangan baru yang dibuat." }, 500);
 
-  const { error: insertError } = await admin.from("employee_invitations").insert({
+  const { data: invitation, error: insertError } = await admin.from("employee_invitations").insert({
     email: null, phone, token_hash: tokenHash, invited_auth_user_id: null,
     invited_by: userData.user.id, status: "pending",
     created_at: now.toISOString(), expires_at: expires.toISOString(), accepted_at: null,
-  });
+  }).select("id").single();
   if (insertError) return json({ error: "Gagal menyimpan undangan. " + insertError.message }, 500);
 
   const inviteUrl = "https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Daftar_Karyawan.html#invite=" + encodeURIComponent(token);
   return json({
-    success: true, phone, invite_url: inviteUrl, expires_at: expires.toISOString(),
+    success: true, invitation_id: invitation.id, phone, invite_url: inviteUrl, expires_at: expires.toISOString(),
     message: "Undangan siap dibagikan melalui WhatsApp atau SMS. Tautan berlaku 7 hari dan hanya dapat digunakan sekali.",
   });
 });
