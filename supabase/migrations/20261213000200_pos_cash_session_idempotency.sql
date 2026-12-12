@@ -345,3 +345,10 @@ $function$;
 
 revoke all on function public.akbms_create_pos_transaction(uuid,date,text,jsonb,text,uuid) from public, anon;
 grant execute on function public.akbms_create_pos_transaction(uuid,date,text,jsonb,text,uuid) to authenticated;
+
+
+-- Cash sessions are opened by the scheduled SECURITY DEFINER job at 03:00 WIB.
+-- No cashier/manager client page creates sessions directly. Prevent authenticated
+-- clients from forging opened/closed timestamps, actors, or reconciliation values.
+revoke insert on table public.cash_sessions from authenticated;
+drop policy if exists cash_session_manager_insert on public.cash_sessions;
