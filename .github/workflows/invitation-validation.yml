@@ -5,6 +5,7 @@ on:
     paths:
       - "AKBMS_Daftar_Karyawan.html"
       - "AKBMS_Login.html"
+      - "docs/secure-employee-invitations-deployment.md"
       - "supabase/functions/akbms-invite-employee/**"
       - "supabase/migrations/*secure_employee_invitations.sql"
       - ".github/workflows/invitation-validation.yml"
