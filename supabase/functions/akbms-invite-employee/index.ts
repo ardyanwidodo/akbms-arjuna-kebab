@@ -87,9 +87,21 @@ Deno.serve(async (req: Request) => {
       return json({ error: createUserError?.message || "Gagal membuat akun. Periksa email dan coba lagi." }, 400);
     }
 
+    const { data: reserved, error: reserveError } = await admin.from("employee_invitations")
+      .update({ invited_auth_user_id: created.user.id })
+      .eq("id", invitation.id).eq("status", "pending")
+      .is("invited_auth_user_id", null).gt("expires_at", new Date().toISOString())
+      .select("id").maybeSingle();
+    if (reserveError || !reserved) {
+      await admin.auth.admin.deleteUser(created.user.id);
+      return json({ error: "Undangan sudah dipakai untuk membuat akun lain. Minta Owner menerbitkan undangan baru." }, 409);
+    }
+
     const publicClient = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: signedIn, error: signInError } = await publicClient.auth.signInWithPassword({ email, password });
     if (signInError || !signedIn.session) {
+      await admin.from("employee_invitations").update({ invited_auth_user_id: null })
+        .eq("id", invitation.id).eq("invited_auth_user_id", created.user.id);
       await admin.auth.admin.deleteUser(created.user.id);
       return json({ error: "Akun dibuat tetapi sesi login gagal. Silakan coba kembali." }, 500);
     }
