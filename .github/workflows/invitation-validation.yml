@@ -1,0 +1,71 @@
+name: Invitation flow validation
+
+on:
+  pull_request:
+    paths:
+      - "AKBMS_Daftar_Karyawan.html"
+      - "AKBMS_Login.html"
+      - "docs/secure-employee-invitations-deployment.md"
+      - "supabase/functions/akbms-invite-employee/**"
+      - "supabase/migrations/*secure_employee_invitations.sql"
+      - ".github/workflows/invitation-validation.yml"
+  push:
+    branches:
+      - feature/secure-employee-invitations
+    paths:
+      - "AKBMS_Daftar_Karyawan.html"
+      - "docs/secure-employee-invitations-deployment.md"
+      - "AKBMS_Login.html"
+      - "supabase/functions/akbms-invite-employee/**"
+      - "supabase/migrations/*secure_employee_invitations.sql"
+      - ".github/workflows/invitation-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check inline JavaScript in employee registration page
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("AKBMS_Daftar_Karyawan.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script\s*>", html, re.I | re.S)
+          inline = [s for s in scripts if s.strip()]
+          if not inline:
+              raise SystemExit("No inline JavaScript found")
+          Path("/tmp/employee-registration.js").write_text(inline[-1], encoding="utf-8")
+          PY
+          node --check /tmp/employee-registration.js
+      - name: Check invitation Edge Function TypeScript syntax
+        run: node --experimental-strip-types --check supabase/functions/akbms-invite-employee/index.ts
+      - name: Parse migration SQL
+        run: |
+          python3 -m pip install --quiet pglast
+          python3 - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          sql = Path("supabase/migrations/20261213000100_secure_employee_invitations.sql").read_text(encoding="utf-8")
+          statements = parse_sql(sql)
+          if len(statements) < 10:
+              raise SystemExit(f"Unexpectedly few SQL statements parsed: {len(statements)}")
+          required = [
+              "akbms_create_employee_invitation",
+              "akbms_complete_employee_onboarding",
+              "invited_auth_user_id",
+              "employee-ktp",
+              "token_hash",
+          ]
+          for item in required:
+              if item not in sql:
+                  raise SystemExit(f"Required migration element missing: {item}")
+          print(f"Parsed {len(statements)} top-level SQL statements.")
+          PY
