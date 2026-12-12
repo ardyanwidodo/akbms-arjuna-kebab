@@ -174,3 +174,43 @@ A catalog-wide query counted **29 public SECURITY DEFINER functions executable b
 ### Direct-membership authorization routines identified
 
 Within the 29 authenticated-executable SECURITY DEFINER functions, these routines read `branch_memberships` directly rather than relying solely on the common role helper: `akbms_admin_read_overview`, `akbms_assign_employee`, `akbms_complete_employee_onboarding`, `akbms_create_branch`, `akbms_generate_central_payroll`, `akbms_generate_payroll`, `akbms_get_financial_report`, `akbms_record_attendance`, `akbms_set_central_employee_pay`, and `akbms_set_employee_pay`. Their actor checks must each be reviewed for active-profile enforcement; changing the common role helpers alone will not protect these direct membership queries. Other authenticated routines generally call one or more of the common role helpers, but still require regression tests because they run as SECURITY DEFINER.
+
+
+## Third-pass review: remaining authenticated SECURITY DEFINER routines
+
+The remaining authenticated-executable functions were inspected in a second SQL batch. Findings relevant to offboarding:
+
+### Routines inheriting role-helper checks
+
+- `akbms_get_branch_direct_use_stock` checks `is_branch_member` or `can_manage_branch`; it becomes fail-closed only after those helpers enforce an active profile.
+- `akbms_issue_stock_to_branch`, `akbms_return_stock_to_warehouse`, `akbms_review_operational_expense`, and `akbms_submit_daily_sales` rely on `can_manage_branch`. They require regression tests with inactive Owner/global Manager/branch Manager and a stale membership fixture.
+- `akbms_owner_dashboard`, `akbms_owner_workforce_dashboard`, `akbms_set_central_payroll_status`, `akbms_set_employee_pay`, and `akbms_set_payroll_status` rely on `is_owner`; inactive Owner must be denied even if a stale Owner membership exists.
+- `akbms_get_cash_reconciliation` checks `is_global_admin` or `can_manage_branch`; both paths must reject inactive profiles.
+- `akbms_set_central_employee_pay` uses `is_owner` for actor authorization and then selects a target from memberships. Target selection should also require an active profile and active employment where applicable.
+- `can_manage_branch`, `can_operate_pos_branch`, `is_branch_member`, `is_global_admin`, `is_global_manager`, and `is_owner` are the common role-helper boundary. They must return false for null UID, missing profile, or `profiles.is_active=false`.
+
+### Direct-membership and data-scope gaps
+
+- `akbms_set_employee_pay` authorizes the target through a direct `branch_memberships` existence check. It must require target profile active and `employee_records.employment_status='active'`, not just a membership.
+- `akbms_set_central_employee_pay` similarly selects Manager/Admin targets from membership rows; require active profile and active employment record before changing pay.
+- `akbms_generate_payroll` uses membership rows for its employee set. In addition to active actor enforcement, the staff set must join active profiles and active employee records.
+- `akbms_owner_workforce_dashboard` filters `employee_records.employment_status='active'` for its staff count, but does not join `profiles.is_active`; schedules and attendance counts are not filtered to active employee identities. Decide whether the dashboard should count historical attendance/schedule activity (likely yes for audit) while the active-staff metric excludes inactive profiles.
+- `akbms_admin_read_overview` includes employee rows regardless of status as a management overview; this may be intentional. Its actor still needs an active-profile guard. Do not hide historical/resigned staff from Owner/Admin oversight unless the product explicitly requires it.
+- `akbms_get_financial_report` direct role booleans remain a separate active-actor gap described above.
+- `akbms_assign_employee` can upsert a target profile to active. Add an explicit rejection when an existing profile is inactive; reactivation must use the dedicated Owner operation.
+- `akbms_complete_employee_onboarding` can create/activate the caller profile. Ensure PR #1's invitation-only onboarding replaces this legacy routine and prevents offboarded Auth users from onboarding again.
+
+### Important nuance
+
+A raw search for `is_active` in a function body is not proof of an active-user check: many routines use it for branches or products. Conversely, functions that call a role helper may be protected after the helper is fixed even if their own body never mentions `profiles`. Final tests must exercise behavior with real JWT role claims and deliberately stale membership rows, not rely on source-text pattern checks.
+
+### Updated test matrix additions
+
+- Every one of the 29 authenticated-executable SECURITY DEFINER routines is invoked by an inactive actor with a stale role/membership fixture where applicable; every call must reject or return no privileged data.
+- Target pay-setting RPCs reject inactive target profiles and non-active employee records.
+- Payroll generation excludes inactive profiles and non-active employment records but preserves previously generated payroll/history.
+- Owner workforce dashboard's active-staff count excludes inactive profiles; historical attendance/schedule reporting behavior is documented and tested.
+- Owner/Admin overview may still display former employees for audit/administration, but an inactive Owner/Admin caller is denied.
+- No normal employee assignment/onboarding RPC may reactivate an offboarded profile.
+
+This third pass completes source inspection of the remaining authenticated-executable SECURITY DEFINER function bodies at a targeted level. It does not replace executable integration tests, full RLS/Storage role tests, or review of every non-SECURITY-DEFINER RPC and Edge Function.
