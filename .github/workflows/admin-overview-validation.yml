@@ -1,0 +1,43 @@
+name: Admin overview validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*admin_overview_data_minimization.sql"
+      - "docs/admin-overview-data-minimization.md"
+      - ".github/workflows/admin-overview-validation.yml"
+  push:
+    branches:
+      - feature/admin-overview-data-minimization
+    paths:
+      - "supabase/migrations/*admin_overview_data_minimization.sql"
+      - "docs/admin-overview-data-minimization.md"
+      - ".github/workflows/admin-overview-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sql-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse SQL migration
+        run: |
+          python3 -m pip install --quiet pglast
+          python3 - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+          path = Path("supabase/migrations/20261213000400_admin_overview_data_minimization.sql")
+          sql = path.read_text(encoding="utf-8")
+          statements = parse_sql(sql)
+          if len(statements) != 3:
+              raise SystemExit(f"Expected 3 top-level SQL statements, found {len(statements)}")
+          for required in ("akbms_admin_read_overview", "auth.uid()", "central_admin", "location_accuracy_m"):
+              if required not in sql:
+                  raise SystemExit(f"Required migration element missing: {required}")
+          for forbidden in ("ar.latitude", "ar.longitude", "select er.auth_user_id", "er.id", "st.return_notes", "b.branch_code"):
+              if forbidden in sql:
+                  raise SystemExit(f"Field should not be exposed by the overview: {forbidden}")
+          print(f"Parsed {len(statements)} top-level SQL statements; minimization checks passed.")
+          PY
