@@ -93,7 +93,7 @@ begin
     raise exception 'Tanggal transaksi wajib diisi.';
   end if;
 
-  if p_payment_method not in ('Tunai','QRIS','ShopeeFood','GrabFood','GoFood') then
+  if p_payment_method is null or p_payment_method not in ('Tunai','QRIS','ShopeeFood','GrabFood','GoFood') then
     raise exception 'Metode pembayaran tidak valid.';
   end if;
 
