@@ -312,3 +312,120 @@ create policy employee_records_manager_insert
     and auth_user_id is null
     and employment_status in ('active', 'inactive')
   );
+
+
+-- Ordinary assignment must never reactivate an existing inactive profile.
+-- Serialize by target UID so an offboarding/assignment race cannot silently
+-- recreate or reactivate the same account.
+create or replace function public.akbms_assign_employee(
+  p_user_id uuid,
+  p_full_name text,
+  p_phone text,
+  p_branch_id uuid,
+  p_role text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public, auth, pg_temp
+as $function$
+declare
+  v_email text;
+  v_profile public.profiles%rowtype;
+begin
+  if auth.uid() is null then
+    raise exception 'Login diperlukan.';
+  end if;
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and p.is_active is true
+  ) then
+    raise exception 'Akun Anda tidak aktif atau profil tidak ditemukan.';
+  end if;
+  if p_user_id is null or p_user_id = auth.uid() then
+    raise exception 'Pilih akun karyawan yang berbeda dari akun Anda.';
+  end if;
+  if p_role not in ('employee', 'branch_manager') then
+    raise exception 'Peran tidak valid.';
+  end if;
+  if nullif(trim(coalesce(p_full_name, '')), '') is null
+     or length(trim(p_full_name)) > 120
+     or length(coalesce(p_phone, '')) > 30 then
+    raise exception 'Nama atau nomor telepon tidak valid.';
+  end if;
+  if p_branch_id is null or not exists (
+    select 1 from public.branches
+    where id = p_branch_id and is_active is true
+  ) then
+    raise exception 'Outlet tidak ditemukan atau tidak aktif.';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
+
+  select lower(u.email) into v_email
+  from auth.users u
+  where u.id = p_user_id and u.email_confirmed_at is not null;
+  if v_email is null then
+    raise exception 'Akun pengguna tidak ditemukan atau email belum diverifikasi.';
+  end if;
+
+  if not (
+    public.is_owner()
+    or public.is_global_manager()
+    or exists (
+      select 1 from public.branch_memberships bm
+      where bm.user_id = auth.uid()
+        and bm.branch_id = p_branch_id
+        and bm.role = 'branch_manager'
+    )
+  ) then
+    raise exception 'Hanya Owner atau Manager pada outlet terkait yang dapat mengelola penugasan.';
+  end if;
+  if p_role = 'branch_manager' and not public.is_owner() then
+    raise exception 'Hanya Owner yang dapat menetapkan Manager.';
+  end if;
+  if exists (select 1 from public.branch_memberships bm where bm.user_id = p_user_id) then
+    raise exception 'Akun ini sudah memiliki penugasan akses. Gunakan menu ubah penugasan.';
+  end if;
+  if exists (select 1 from public.employee_records er where er.auth_user_id = p_user_id) then
+    raise exception 'Akun ini sudah terhubung dengan data karyawan.';
+  end if;
+  if exists (select 1 from public.employee_records er where lower(er.email) = v_email) then
+    raise exception 'Data karyawan dengan email ini sudah ada. Gunakan Data Master untuk menghubungkan akun ke data karyawan tersebut.';
+  end if;
+
+  select * into v_profile
+  from public.profiles p
+  where p.id = p_user_id
+  for update;
+
+  if found then
+    if v_profile.is_active is not true then
+      raise exception 'Akun ini sudah dinonaktifkan. Hanya Owner yang dapat mengaktifkannya melalui proses reaktivasi khusus.';
+    end if;
+    update public.profiles
+    set full_name = trim(p_full_name),
+        phone = nullif(trim(coalesce(p_phone, '')), '')
+    where id = p_user_id;
+  else
+    insert into public.profiles(id, full_name, phone, is_active)
+    values (p_user_id, trim(p_full_name), nullif(trim(coalesce(p_phone, '')), ''), true);
+  end if;
+
+  insert into public.employee_records(
+    full_name, phone, email, branch_id, employment_status, auth_user_id, created_by
+  ) values (
+    trim(p_full_name), nullif(trim(coalesce(p_phone, '')), ''),
+    v_email, p_branch_id, 'active', p_user_id, auth.uid()
+  );
+
+  insert into public.branch_memberships(user_id, branch_id, role)
+  values (p_user_id, p_branch_id, p_role::public.akbms_role);
+
+  return jsonb_build_object('success', true, 'message', 'Profil, data karyawan, dan penugasan tersimpan.');
+end;
+$function$;
+
+revoke all on function public.akbms_assign_employee(uuid, text, text, uuid, text)
+  from public, anon;
+grant execute on function public.akbms_assign_employee(uuid, text, text, uuid, text)
+  to authenticated;
