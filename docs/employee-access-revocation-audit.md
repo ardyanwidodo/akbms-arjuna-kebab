@@ -20,6 +20,8 @@ This is a small current dataset, not proof that every authorization path is safe
 - `is_owner()`, `is_global_manager()`, `is_global_admin()`, `can_manage_branch()`, and `is_branch_member()` are SECURITY DEFINER helpers that read membership rows and do not check `profiles.is_active`.
 - `akbms_generate_payroll()` builds the staff set from branch membership rows. Existing payroll item/run read policies also allow employees to read their own historical payroll rows directly; this historical self-read should be an explicit policy decision after deactivation rather than accidentally left open.
 - `akbms_apply_employee_assignment()` and `akbms_link_employee_account_atomic()` accept actor UUID parameters and are granted to `service_role` (not `authenticated`). The inspected Edge Function paths verify the caller JWT and derive that UUID from `auth.getUser()`; preserve this boundary and never grant these RPCs to authenticated clients.
+- `akbms_is_global_admin(check_user_id)` is also service-role-only, but it checks only the supplied user's global membership and not `profiles.is_active`. Its current invitation Edge Function calls it after verifying the caller JWT. Any future deactivation-aware version should make the helper reject inactive profiles as well.
+- The live membership audit found zero users with memberships but no profile row, and zero users with memberships whose profile is inactive. This supports adding a fail-closed active-profile predicate to the role helpers, but the implementation still needs regression coverage for all roles and administrative flows.
 - `akbms_assign_employee()` and the legacy `akbms_complete_employee_onboarding()` use `auth.uid()` internally and are granted to `authenticated`; they must be included in regression tests when adding active-account gates or changing onboarding/assignment behavior.
 - The membership table's authenticated write policy is Owner-only. The membership read policy is self, global admin, or branch manager for the branch.
 - Employee record management/read policies rely on the same role helpers.
@@ -53,7 +55,7 @@ The existing function therefore cannot be treated as complete database access re
 
 A status flag by itself is not a revocation mechanism. The database-level revocation boundary must combine removal of the target user's `branch_memberships`, status changes, and active-account guards on self-scoped RLS/storage policies. Removing memberships alone is insufficient because several policies grant direct self-access.
 
-The future workflow should be one Owner-authorized, server-side operation, combined with active-account RLS/storage guards, that:
+The future workflow should be one Owner-authorized, server-side operation, combined with active-account RLS/storage guards and active-profile checks in service-role helper RPCs, that:
 1. Derives the actor from a verified JWT in the Edge Function; never trusts a caller-supplied actor UUID.
 2. Locks the employee record and linked profile row to prevent concurrent reassignment/deactivation.
 3. Refuses to deactivate the Owner account, a global Owner membership, or an employee record that is not linked to the requested Auth user.
