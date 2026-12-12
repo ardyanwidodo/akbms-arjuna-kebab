@@ -285,3 +285,25 @@ revoke all on function public.akbms_update_employee_master(uuid, text, text, tex
   from public, anon;
 grant execute on function public.akbms_update_employee_master(uuid, text, text, text, text, uuid, text, text)
   to authenticated;
+
+
+-- Route schedule creation and employee-master updates through the validated,
+-- atomic SECURITY DEFINER RPCs. The schedule page still deletes individual
+-- schedules directly, so retain DELETE but remove INSERT/UPDATE from clients.
+revoke insert, update on table public.employee_schedules from authenticated;
+drop policy if exists schedule_manager_write on public.employee_schedules;
+create policy schedule_manager_delete
+  on public.employee_schedules
+  for delete to authenticated
+  using (public.can_manage_branch(branch_id));
+
+-- Keep direct INSERT for unlinked employee master records (the existing
+-- sensitive-field trigger rejects account linking/resignation), but require
+-- linked/unlinked edits to use akbms_update_employee_master so profile sync
+-- and validation cannot be bypassed with PostgREST table UPDATE.
+revoke update on table public.employee_records from authenticated;
+drop policy if exists employee_records_owner_manager_manage on public.employee_records;
+create policy employee_records_manager_insert
+  on public.employee_records
+  for insert to authenticated
+  with check (public.can_manage_branch(branch_id));
