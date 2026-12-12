@@ -214,3 +214,59 @@ A raw search for `is_active` in a function body is not proof of an active-user c
 - No normal employee assignment/onboarding RPC may reactivate an offboarded profile.
 
 This third pass completes source inspection of the remaining authenticated-executable SECURITY DEFINER function bodies at a targeted level. It does not replace executable integration tests, full RLS/Storage role tests, or review of every non-SECURITY-DEFINER RPC and Edge Function.
+
+
+## Fourth-pass RLS and Storage policy review
+
+The full 52-policy listing was reviewed. Most operational data policies route through the common role helpers and will be protected if those helpers fail closed on active profiles. The remaining direct paths and authenticated reference-data exceptions are explicitly called out below.
+
+### Direct identity-based RLS paths requiring explicit active-account condition
+
+- `attendance_records.attendance_read`: self SELECT branch uses `employee_user_id = auth.uid()`; preserve manager/admin visibility but require the caller's profile active for every branch.
+- `branch_memberships.membership_read`: self SELECT branch uses `user_id = auth.uid()`; add active-account gating. Owner/admin/manager access remains role-helper gated.
+- `employee_invitations.employee_invitations_owner_admin_read`: invited-user branch uses `invited_auth_user_id = auth.uid()`; decide whether a deactivated invitee should retain invitation metadata (recommended: deny after deactivation, preserve the invitation record for Owner/Admin).
+- `employee_schedules.schedule_read`: self SELECT branch uses `employee_user_id = auth.uid()`; require active caller for self access while preserving authorized manager/admin review.
+- `payroll_items.payroll_items_select_scope`: self SELECT branch uses `employee_user_id = auth.uid()`. Historical payroll should remain in the database; self-service read after offboarding is a policy decision. Recommended default: former employee loses application access, Owner/Admin retain historical oversight.
+- `payroll_runs.payroll_runs_select_scope`: indirect self branch through `payroll_items.employee_user_id = auth.uid()`; apply the same explicit former-employee decision.
+- `profiles.profile_read_self_or_admin`: self SELECT branch uses `id = auth.uid()`; block inactive self access while preserving active Owner/Admin/manager review.
+- `profiles.profile_update_self_or_manager`: self UPDATE branch uses `id = auth.uid()`; the current catalog audit found no authenticated table UPDATE privilege for `profiles`, but the policy should still be made active-account aware if the privilege is ever granted. Do not grant that privilege as part of offboarding.
+- `operational_expenses.operational_expenses_employee_insert`: actor is bound to `created_by = auth.uid()` and branch membership/global-admin scope; helper changes should reject inactive callers. The write policy should also include an explicit active-account condition for defense in depth.
+
+### Authenticated reference-data policies with `USING (true)`
+
+These three policies intentionally expose reference/catalog data to any authenticated role today:
+- `material_revenue_benchmarks.material_benchmarks_read_authenticated`
+- `product_recipes.recipes_read_authenticated`
+- `products.products_read_authenticated`
+- `pos_addon_ingredients.pos_addon_ingredients_read_authenticated`
+
+There are four, not three, such policies. Decide explicitly whether a deactivated user should still read reference data. Recommended default for consistent account revocation: require active authenticated profile on all four. This changes no data visibility for active users.
+
+### Other policies
+
+- The remaining branch-scoped read/write policies call `is_branch_member`, `is_global_admin`, `is_global_manager`, `is_owner`, or `can_manage_branch`; make those helpers active-profile-aware and regression-test each policy's legitimate role behavior.
+- `employee_records` read/manage policies use global or branch helper functions; after deactivation the target's memberships are removed, and the caller must be active.
+- `employee_schedules.schedule_manager_write` checks manager helper plus target membership. Keep the target membership requirement; additionally require target profile and employee record active before scheduling future shifts.
+- `branch_memberships.membership_owner_write` uses `is_owner()`; it will reject inactive actors after helper hardening. Add explicit protection against removing or downgrading the last active Owner in the dedicated offboarding RPC, not by relying on the general policy.
+
+### Storage policy requirements
+
+The full `storage.objects` policy listing confirms:
+- Attendance photo INSERT is authorized only by matching the first folder segment to `auth.uid()`; add active-profile check.
+- Attendance photo SELECT allows own folder, global admin, or branch manager of the related attendance row. Add active-profile gating to the caller while preserving active reviewer access.
+- KTP INSERT allows the caller's own folder; add active-profile check so an offboarded account cannot continue uploading private identity documents.
+- KTP SELECT uses `is_owner()`; it will be active-profile-aware after helper hardening. Keep KTP private and Owner-only.
+
+Do not delete KTP or attendance objects during offboarding. Preserve them for records/audit; only remove the former employee's ability to access their own storage path.
+
+### Historical payroll policy decision
+
+The current self policies permit a former employee to read historical payroll indefinitely if their Auth session remains valid. The recommended product/security default is to revoke former employee self-access after offboarding, while preserving all payroll rows and allowing active Owner/Admin and authorized managers to view historical payroll for legitimate administration. If the business requires former staff to access payslips after leaving, implement a separate narrow, time-bounded or document-only channel; do not leave broad table self-SELECT as an accidental exception.
+
+### Acceptance tests added
+
+- A deactivated user with a still-valid JWT cannot SELECT their own attendance, schedule, profile, membership, invitation, payroll item/run, or upload/read their own attendance/KTP folder.
+- An active Owner/Admin/authorized branch manager retains the intended management view of historical records and private attendance evidence.
+- A deactivated Owner cannot use Storage KTP read or any Owner-only policy even if a stale Owner membership is present.
+- Deactivated users cannot read the four authenticated reference-data tables if the active-account default is adopted; active users retain access.
+- Former employee payroll data remains present and visible to active authorized management; no row deletion or cascading cleanup occurs.
