@@ -29,3 +29,10 @@ The read-only central monitoring page consumes only display fields. The database
 - Draft-only migration.
 - No production database changes or employee/attendance records modified.
 - Static SQL parsing does not execute the PL/pgSQL body or prove runtime authorization.
+
+
+## Validation status
+
+- Static SQL parsing and field-minimization checks pass in GitHub Actions.
+- A disposable PostgreSQL 16 integration suite compiles the function and verifies Owner/Admin Pusat access, rejection of branch-manager/employee/anonymous callers, preservation of the six monitoring sections, and omission of unused IDs and exact GPS coordinates.
+- This minimal schema test does not replace full Supabase staging validation.
