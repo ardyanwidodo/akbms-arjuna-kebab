@@ -171,7 +171,8 @@ insert into public.profiles(id, full_name, phone) values
   ('00000000-0000-0000-0000-000000000006', 'Manager B', '080000000006'),
   ('00000000-0000-0000-0000-000000000009', 'Active Orphan', '080000000009');
 
-insert into public.profiles(id, full_name, phone, is_active)\nvalues ('00000000-0000-0000-0000-000000000007', 'Inactive Orphan', '080000000007', false);
+insert into public.profiles(id, full_name, phone, is_active)
+values ('00000000-0000-0000-0000-000000000007', 'Inactive Orphan', '080000000007', false);
 
 insert into public.branches(id, branch_name) values
   ('10000000-0000-0000-0000-000000000001', 'Outlet A'),
