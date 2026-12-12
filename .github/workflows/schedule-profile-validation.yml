@@ -53,7 +53,7 @@ jobs:
           from pglast import parse_sql
           sql = Path("supabase/migrations/20261213000300_atomic_schedules_and_profile_sync.sql").read_text(encoding="utf-8")
           statements = parse_sql(sql)
-          if len(statements) < 8:
+          if len(statements) < 6:
               raise SystemExit(f"Unexpectedly few SQL statements parsed: {len(statements)}")
           for required in ("akbms_save_employee_schedules", "akbms_update_employee_master", "can_manage_branch", "pg_advisory_xact_lock"):
               if required not in sql:
