@@ -442,3 +442,44 @@ These must be made active-profile-aware, with an explicit decision that offboard
 - Security Advisor is re-run after the eventual staging migration and the resulting remaining warnings are documented.
 
 Supabase documentation reviewed: https://supabase.com/docs/guides/auth/sessions and https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable.
+
+
+## Eighth-pass live authorization-helper and Storage policy verification
+
+A fresh read-only query fetched the exact live definitions and grants for the six shared role helpers, plus all four Storage object policies.
+
+### Shared role helpers
+
+The following six helpers are `SECURITY DEFINER`, executable by `authenticated`, and not executable by `anon` in the current production grant state:
+- `is_owner()`
+- `is_global_admin()`
+- `is_global_manager()`
+- `can_manage_branch(target_branch)`
+- `is_branch_member(target_branch)`
+- `can_operate_pos_branch(target_branch)`
+
+All six currently derive authorization from `branch_memberships` and none checks that the caller has an existing `profiles` row with `is_active=true`. The first three are direct membership checks; the remaining helpers delegate to those or query membership directly. This is the highest-leverage remediation point because many RLS policies and business RPCs depend on these helpers.
+
+Recommended implementation contract for every helper:
+- Return `false` when `auth.uid()` is null.
+- Return `false` when no matching profile exists or `profiles.is_active IS NOT TRUE`.
+- Only then evaluate the existing role/membership rules.
+- Preserve the current role semantics for active users, including global Owner/Admin/Manager and branch-level Manager/Employee scope.
+- Keep fixed `search_path`; preserve `anon` denial and explicit intended `authenticated` grants.
+- Add direct-function tests for null UID, missing profile, inactive profile with stale membership, active profile with valid role, and active profile with unrelated role.
+
+Important: these helpers being SECURITY DEFINER and executable by authenticated is intentional for RLS and RPC authorization. Do not blindly revoke them; harden their implementation and keep their grants deliberate.
+
+### Storage policies: exact live state
+
+The four live Storage policies remain:
+- `attendance_photo_insert_own`: permits own attendance folder upload solely by matching the first folder segment to `auth.uid()`; it has no active-profile check.
+- `attendance_photo_read_own_or_manager`: permits own folder, global Admin, or manager of the attendance branch; the own-folder branch has no active-profile check.
+- `employee_ktp_upload_own`: permits upload to own KTP folder solely by matching the first folder segment to `auth.uid()`; it has no active-profile check.
+- `employee_ktp_owner_read`: relies on `is_owner()`; it becomes active-profile-aware when `is_owner()` is hardened.
+
+Update own-folder insert/read predicates to require the caller's active profile. Preserve reviewer access for active Owner/Admin/authorized branch managers through the hardened helpers. Keep both buckets private and retain all stored objects through offboarding.
+
+### Implementation caution
+
+Changing shared helpers affects a wide policy/RPC surface. Build a regression suite before rollout that tests all four roles (Owner, Admin Pusat, Manager Cabang, Employee), inactive and missing profiles, stale memberships, null auth UID, cross-branch access, Storage own-folder operations, and management access to historical data. Do not use production data or the only live Owner account as a destructive test fixture.
