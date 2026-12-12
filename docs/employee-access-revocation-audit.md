@@ -98,3 +98,43 @@ The five currently listed production Edge Functions are active: `akbms-update-em
 ## Production safety
 
 This document records read-only findings from the live Supabase project. No migration has been applied, no production data has been modified, and no live user has been deactivated. Keep implementation in a draft PR until the full function/policy inventory and staging tests pass.
+
+
+## Second-pass production policy and function inventory (read-only)
+
+A second read-only query of `pg_policies` returned **52 policies across 39 public tables**, plus **4 policies on `storage.objects`**. The policy definitions show the following direct identity-based paths that need explicit active-account guards in the final design:
+
+- `attendance_records`: self SELECT via `employee_user_id = auth.uid()` (alongside manager/admin access).
+- `branch_memberships`: self SELECT via `user_id = auth.uid()`.
+- `employee_invitations`: invited-user SELECT via `invited_auth_user_id = auth.uid()`; Owner INSERT binds `invited_by = auth.uid()`.
+- `employee_schedules`: self SELECT via `employee_user_id = auth.uid()`.
+- `operational_expenses`: INSERT binds `created_by = auth.uid()` and requires branch membership/global-admin scope.
+- `payroll_items`: self SELECT via `employee_user_id = auth.uid()`.
+- `payroll_runs`: self SELECT indirectly through a payroll item owned by `auth.uid()`.
+- `profiles`: self SELECT and self UPDATE are explicitly allowed by `id = auth.uid()`; manager/global role branches are separate.
+
+The four Storage policies are:
+- `attendance_photo_insert_own`: INSERT to the user's own `attendance-photos/<uid>/...` folder.
+- `attendance_photo_read_own_or_manager`: SELECT for own attendance photo folder, global admins, or managers of the attendance record's branch.
+- `employee_ktp_upload_own`: INSERT to the user's own `employee-ktp/<uid>/...` folder.
+- `employee_ktp_owner_read`: SELECT by Owner.
+
+The three self-folder rules (attendance photo insert/read and KTP upload) do not themselves check `profiles.is_active`. The manager/admin read branches must remain available to active authorized reviewers, while deactivated users must not retain the self branch. The Owner-only KTP read rule must remain Owner-only and require an active Owner account.
+
+A catalog query found **43 public SECURITY DEFINER functions**. This is a function inventory, not a completed body-by-body authorization review. Relevant high-priority routines confirmed in this pass:
+- Role predicates `is_owner()`, `is_global_admin()`, `is_global_manager()`, `is_branch_member()`, `can_manage_branch()`, and `can_operate_pos_branch()` are SECURITY DEFINER and their current definitions authorize from membership rows without checking `profiles.is_active`.
+- `akbms_record_attendance(...)` is executable by `authenticated`; its body checks membership/role and the user's photo ownership but does not check `profiles.is_active` or `employee_records.employment_status`.
+- `akbms_generate_payroll(...)` is executable by `authenticated`; it checks branch-management authority and builds the staff CTE from `branch_memberships` where role is `employee`, without filtering profile active status or employment status. A former employee whose membership is correctly removed should be excluded, but the function also needs active-profile guards on the actor and staff set.
+- `akbms_apply_employee_assignment(...)`, `akbms_link_employee_account_atomic(...)`, and `akbms_is_global_admin(uuid)` are service-role-only in the current ACL; preserve that boundary. The first two accept actor UUID parameters and must only be reached through Edge Functions that derive the actor from a verified JWT.
+- Other SECURITY DEFINER functions are granted to `authenticated` or have trigger/cron-only postgres ACLs. Each authenticated-executable function still requires a targeted authorization regression test; the catalog list alone does not establish that every function body is safe.
+
+### Required policy implementation rule
+
+Do not blindly add a broad `auth.uid()` predicate to every policy: several policies intentionally allow active managers/global admins to review branch records, and some tables contain public-to-authenticated reference data. Instead:
+1. Introduce one fail-closed active-account predicate for the current user, based on the authoritative `profiles.is_active` row.
+2. Apply it to every authenticated operational policy path, including both self and manager/admin branches, while preserving the existing branch/role predicate.
+3. For writes, check active status in both `USING` and `WITH CHECK` where applicable, and in the body of SECURITY DEFINER RPCs (RLS is bypassed there).
+4. Keep former-employee historical payroll access as a separate, explicit read-only decision rather than leaving the general self-access predicate as an accidental exception.
+5. Ensure active-profile validation is applied to service-role helper functions that accept a target user UUID, not just the current user's RLS policies.
+
+This pass did not apply SQL, alter a policy/function, deploy an Edge Function, or change production data. The full 43-function body review and staging tests remain prerequisites to implementation.
