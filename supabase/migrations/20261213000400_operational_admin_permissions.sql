@@ -368,6 +368,18 @@ $function$;
 revoke all on function public.akbms_apply_employee_assignment(uuid,uuid,uuid,text) from public, anon, authenticated;
 grant execute on function public.akbms_apply_employee_assignment(uuid,uuid,uuid,text) to service_role;
 
+-- Grant SELECT at the SQL privilege layer as well as defining RLS policies below.
+-- RLS remains enabled on these tables and continues to restrict row visibility.
+-- Without these grants, policies alone cannot make the Admin report queries readable.
+grant select on table
+  public.branch_direct_use_allocations,
+  public.daily_sales,
+  public.daily_sales_items,
+  public.pos_transaction_item_addons,
+  public.pos_transaction_items,
+  public.pos_transactions
+to authenticated;
+
 -- Read-only global visibility for Admin across the operational records requested.
 create policy operational_admin_branches_read
   on public.branches for select to authenticated
