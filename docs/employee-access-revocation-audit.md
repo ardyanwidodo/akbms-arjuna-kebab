@@ -1002,3 +1002,14 @@ Draft PR #8 adds active-actor checks to `akbms_admin_read_overview()` and `akbms
 - Disposable PostgreSQL 16 tests passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49062506781.
 
 PR #8 remains draft and depends on PR #7 and PR #6. No production migration was applied. Remaining work includes self-scoped RLS/Storage policies, invitation-specific exceptions, and a full staging suite.
+
+
+## Nineteenth-pass follow-up: self-scoped RLS and attendance Storage policies hardened in draft
+
+Draft PR #9 adds an authenticated-only current-actor-state wrapper around the private predicate and uses it to gate self-scoped reads and attendance photo operations.
+
+Updated policies: attendance read, branch-membership read, employee-schedule read, profile read, four reference-data read policies, attendance-photo upload, and attendance-photo read. Active branch managers retain their assigned-branch access; active unassigned users can still read reference data and their own profile; inactive and resigned users with stale membership rows lose self-scoped access and attendance-photo upload/read.
+
+Disposable PostgreSQL 16 tests passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49062729477. The first attempt caught a syntax error in the test-only `storage.foldername` fixture; that fixture was corrected before the passing run.
+
+**Explicitly not changed:** employee KTP upload/invitation policies (PR #1 must preserve its pending-invitation exception); payroll self-read (requires a decision on former employees' historical payslip access); dormant profile UPDATE policy (authenticated currently lacks UPDATE privilege). PR #9 is draft and depends on PRs #6–#8. No production policy or object was changed.
