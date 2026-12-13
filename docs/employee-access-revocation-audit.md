@@ -977,3 +977,15 @@ PR #6: https://github.com/ardyanwidodo/akbms-arjuna-kebab/pull/6
 Disposable PostgreSQL 16 integration workflow passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49057691999. Tests include stale membership on an inactive profile, active profile with resigned employment, missing profile, unassigned account, missing auth UID, branch scoping, and helper grants.
 
 **Important boundary:** PR #6 is a draft migration only. It does not yet harden the direct-authorizing SECURITY DEFINER RPCs or the self-scoped RLS/Storage branches identified in the audit. It has not been applied to Supabase production. Full staging and old-JWT end-to-end tests remain mandatory.
+
+
+## Seventeenth-pass follow-up: attendance RPC now checks active actor state
+
+Draft PR #7 replaces `public.akbms_record_attendance` with the existing attendance rules plus an explicit call to the private active-actor predicate from PR #6. A stale branch membership no longer permits attendance when the profile is inactive or the linked employee record is non-active/resigned.
+
+- Active cashier, branch manager, and central Admin behavior is preserved in the disposable integration matrix.
+- GPS validation, cashier geofence, photo ownership, schedule matching, and one check-in per Jakarta date are retained.
+- PostgreSQL 16 integration tests passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49062364553.
+- PR #7 is draft and depends on PR #6. No production database or Storage data was changed.
+
+Remaining direct-authorization review includes the financial report and admin overview RPCs, plus self-scoped RLS/Storage paths. Full Supabase staging and old-JWT tests remain release blockers.
