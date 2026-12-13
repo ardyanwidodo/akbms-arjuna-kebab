@@ -9,6 +9,7 @@ on:
       - ".github/workflows/active-service-role-assignment-db-tests.yml"
   push:
     branches:
+      - integration/v2-security-admin-reconcile
       - security/service-role-assignment-guards
     paths:
       - "supabase/migrations/*active_service_role_assignment_guards.sql"
