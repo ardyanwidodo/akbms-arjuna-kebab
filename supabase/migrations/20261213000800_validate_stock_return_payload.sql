@@ -55,7 +55,7 @@ begin
     from jsonb_array_elements(p_items) e(value)
     where jsonb_typeof(e.value) <> 'object'
        or coalesce(e.value->>'product_id','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-       or coalesce(e.value->>'quantity_returned','') !~ '^[0-9]+([.][0-9]{1,3})?
+       or coalesce(e.value->>'quantity_returned','') !~ '^[0-9]+([.][0-9]{1,3})?$'
   ) then
     raise exception 'Setiap baris pengembalian harus memiliki ID produk dan jumlah numerik yang valid (maksimal 3 angka desimal).';
   end if;
