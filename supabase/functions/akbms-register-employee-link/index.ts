@@ -30,7 +30,7 @@ Deno.serve(async (req: Request) => {
   const name = String(body?.name || "").trim();
   const phone = String(body?.phone || "").trim();
   if (!/^[a-f0-9]{64}$/.test(token)) return json({ error: "Tautan undangan tidak valid." }, 400);
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ error: "Email tidak valid." }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Email tidak valid." }, 400);
   if (password.length < 8 || password.length > 72) return json({ error: "Password harus 8–72 karakter." }, 400);
   if (name.length < 2 || name.length > 120) return json({ error: "Nama tidak valid." }, 400);
   if (phone.length < 8 || phone.length > 30) return json({ error: "Nomor telepon tidak valid." }, 400);
