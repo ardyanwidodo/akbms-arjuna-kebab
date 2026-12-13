@@ -1035,3 +1035,20 @@ Edge Function:
 Disposable PostgreSQL 16 integration tests and TypeScript syntax validation passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49063172256.
 
 PR #10 remains draft and depends on the ordered PR #6–#9 chain. No production migration, Edge Function deployment, Auth account, session, or business record was changed. Full Supabase staging and true concurrent assignment/offboarding tests remain mandatory.
+
+
+## Twenty-first-pass follow-up: service-role assignment RPCs hardened
+
+Read-only inspection of the live service-role-only RPCs found that `akbms_is_global_admin(uuid)`, `akbms_apply_employee_assignment(...)`, and `akbms_link_employee_account_atomic(...)` authorize directly from membership rows and did not consistently check actor profile/employment state.
+
+Draft PR #11 addresses these paths:
+- Adds a private predicate for a specified Auth UID requiring an active profile and no linked non-active employment record.
+- Makes the global-admin predicate reject inactive/resigned actors.
+- Makes service-role assignment and linking reject inactive/resigned actors.
+- Rejects linking to an existing inactive target profile rather than attaching a membership to it.
+- Adds target-UID advisory locking and changed-link detection so assignment/linking and offboarding use a consistent lock order where applicable.
+- Keeps all actor-UUID RPCs service-role-only; the Edge Functions must continue verifying JWTs and deriving actor IDs server-side.
+
+Disposable PostgreSQL 16 tests passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49063464398. The initial failure was a test-fixture omission: the inactive target account's profile row had not been seeded. The fixture was corrected and the complete suite passed.
+
+PR #11 remains draft and depends on PR #10 and the earlier security chain. No production functions, grants, Auth accounts, or data were changed.
