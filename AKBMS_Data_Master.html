@@ -56,6 +56,7 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
   <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Kasir / Karyawan</option><option value="branch_manager">Manager</option><option value="central_admin">Admin Pusat</option></select></div>
   <div class="field" style="margin-top:12px"><label>Outlet penempatan</label><select id="detailBranch"><option value="">Pilih outlet</option></select></div>
   <div class="actions"><button type="button" id="saveStaffAssignment">Simpan Penugasan</button></div>
+  <p id="assignmentNotice" class="muted" aria-live="polite"></p>
  </div>
  <div class="actions"><button type="button" class="secondary" id="editStaffDetail">Edit Data Staf</button></div>
 </div>
@@ -136,6 +137,11 @@ async function openStaffDetail(r){
  $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
  fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Pilih outlet</option>');$('detailBranch').options[0].textContent='Pilih outlet';
  $('detailRole').value='employee';
+ const awaitingOwner=!!r.auth_user_id&&!r._hasMembership;
+ $('saveStaffAssignment').disabled=awaitingOwner&&!isOwner;
+ $('detailRole').disabled=awaitingOwner&&!isOwner;
+ $('detailBranch').disabled=awaitingOwner&&!isOwner;
+ $('assignmentNotice').textContent=awaitingOwner&&!isOwner?'Pendaftaran baru menunggu persetujuan Owner. Manager tidak dapat menetapkan penugasan pertama.':awaitingOwner?'Akun baru menunggu persetujuan Anda. Tetapkan peran dan outlet untuk mengaktifkan akses.':'Perubahan penugasan mengikuti kewenangan peran dan outlet.';
  const centralRoleOption=$('detailRole').querySelector('option[value="central_admin"]');
  if(centralRoleOption)centralRoleOption.disabled=!r.auth_user_id;
  if(r.auth_user_id){
