@@ -48,7 +48,7 @@ jobs:
       - name: Create minimal Supabase-compatible employee schema
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/transactional-employee-offboarding.setup.sql
       - name: Apply shared active-profile authorization helper
-        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
       - name: Apply transactional employee offboarding
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000900_transactional_employee_offboarding.sql
       - name: Test offboarding atomicity, authorization, audit, and retries
