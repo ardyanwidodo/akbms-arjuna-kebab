@@ -63,6 +63,18 @@ begin
   if v_employee.auth_user_id is null then
     raise exception 'Akun karyawan belum terhubung.';
   end if;
+
+  -- A branch manager may only change an employee who is already assigned
+  -- to that same branch. Global managers and Owner retain their broader scope.
+  if not v_is_owner and not v_is_global_manager and not exists (
+    select 1
+    from public.branch_memberships bm
+    where bm.user_id = v_employee.auth_user_id
+      and bm.branch_id = p_branch_id
+      and bm.role = 'employee'
+  ) then
+    raise exception 'Manager Cabang hanya dapat mengelola karyawan pada outletnya sendiri.';
+  end if;
   if exists(select 1 from public.branch_memberships
     where user_id=v_employee.auth_user_id and role='owner') then
     raise exception 'Akun Owner tidak dapat diubah melalui penugasan karyawan.';
