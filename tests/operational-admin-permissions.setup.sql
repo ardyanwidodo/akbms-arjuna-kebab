@@ -142,6 +142,35 @@ alter table public.operational_expenses enable row level security;
 alter table public.cash_sessions enable row level security;
 alter table storage.objects enable row level security;
 
+-- Minimal legacy helper stubs let this fixture model pre-existing RLS policies.
+-- Migrations 004/005/019 replace them with active-profile-aware implementations.
+create or replace function public.is_global_admin()
+returns boolean language sql stable as $function$
+ select exists (
+  select 1 from public.branch_memberships bm
+  where bm.user_id=auth.uid() and bm.branch_id is null
+    and bm.role in ('owner','central_admin')
+ );
+$function$;
+
+create or replace function public.is_global_manager()
+returns boolean language sql stable as $function$
+ select exists (
+  select 1 from public.branch_memberships bm
+  where bm.user_id=auth.uid() and bm.branch_id is null
+    and bm.role='branch_manager'
+ );
+$function$;
+
+create or replace function public.is_branch_member(target_branch uuid)
+returns boolean language sql stable as $function$
+ select public.is_global_admin() or public.is_global_manager()
+   or exists (
+    select 1 from public.branch_memberships bm
+    where bm.user_id=auth.uid() and bm.branch_id=target_branch
+   );
+$function$;
+
 -- Preserve the existing production cashier read scope for POS and outlet expenses.
 create policy pos_transactions_read_member
   on public.pos_transactions for select to authenticated
