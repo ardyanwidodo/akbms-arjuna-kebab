@@ -960,3 +960,20 @@ Additional regression coverage now verifies that a stale branch-manager membersh
 - Static validation had passed on the immediately preceding migration/test-fixture head; the latest commit only adds SQL regression coverage. Full Supabase staging and browser/Android end-to-end validation remain pending.
 
 **Production status is unchanged:** the live production assignment function still contains the earlier reactivation behavior until a reviewed migration is explicitly merged and deployed. No production DDL, grants, data, Auth accounts, sessions, or Edge Functions were changed in this follow-up.
+
+
+## Sixteenth-pass follow-up: shared role-helper hardening drafted
+
+A separate draft PR #6 now implements the first shared authorization layer from the fourteenth-pass sequence:
+
+- Adds a private, non-exposed current-actor predicate requiring a matching active profile and no linked employee record with a non-active employment status.
+- Applies that predicate to all six shared helpers: is_owner, is_global_admin, is_global_manager, can_manage_branch, is_branch_member, and can_operate_pos_branch.
+- Preserves the existing role matrix for active Owner, Admin Pusat, global Manager, branch Manager, and employee accounts.
+- Keeps the private predicate unavailable to anon, authenticated, and service_role; the six public helpers remain authenticated-only.
+- Uses SECURITY DEFINER with an empty search_path and fully qualified references for the internal predicate and shared helpers.
+
+PR #6: https://github.com/ardyanwidodo/akbms-arjuna-kebab/pull/6
+
+Disposable PostgreSQL 16 integration workflow passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49057691999. Tests include stale membership on an inactive profile, active profile with resigned employment, missing profile, unassigned account, missing auth UID, branch scoping, and helper grants.
+
+**Important boundary:** PR #6 is a draft migration only. It does not yet harden the direct-authorizing SECURITY DEFINER RPCs or the self-scoped RLS/Storage branches identified in the audit. It has not been applied to Supabase production. Full staging and old-JWT end-to-end tests remain mandatory.
