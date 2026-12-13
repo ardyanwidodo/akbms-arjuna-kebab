@@ -138,10 +138,12 @@ async function openStaffDetail(r){
  fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Pilih outlet</option>');$('detailBranch').options[0].textContent='Pilih outlet';
  $('detailRole').value='employee';
  const awaitingOwner=!!r.auth_user_id&&!r._hasMembership;
- $('saveStaffAssignment').disabled=awaitingOwner&&!isOwner;
- $('detailRole').disabled=awaitingOwner&&!isOwner;
- $('detailBranch').disabled=awaitingOwner&&!isOwner;
- $('assignmentNotice').textContent=awaitingOwner&&!isOwner?'Pendaftaran baru menunggu persetujuan Owner. Manager tidak dapat menetapkan penugasan pertama.':awaitingOwner?'Akun baru menunggu persetujuan Anda. Tetapkan peran dan outlet untuk mengaktifkan akses.':'Perubahan penugasan mengikuti kewenangan peran dan outlet.';
+ const protectedGlobalAccount=(allMemberships||[]).some(x=>['owner','central_admin','admin'].includes(x.role)&&!x.branch_id);
+ const assignmentLocked=!isOwner&&(awaitingOwner||protectedGlobalAccount);
+ $('saveStaffAssignment').disabled=assignmentLocked;
+ $('detailRole').disabled=assignmentLocked;
+ $('detailBranch').disabled=assignmentLocked;
+ $('assignmentNotice').textContent=assignmentLocked&&protectedGlobalAccount?'Akun global Owner/Admin Pusat/Admin Operasional hanya dapat diubah oleh Owner.':awaitingOwner&&!isOwner?'Pendaftaran baru menunggu persetujuan Owner. Manager tidak dapat menetapkan penugasan pertama.':awaitingOwner?'Akun baru menunggu persetujuan Anda. Tetapkan peran dan outlet untuk mengaktifkan akses.':'Perubahan penugasan mengikuti kewenangan peran dan outlet.';
  const centralRoleOption=$('detailRole').querySelector('option[value="central_admin"]');
  if(centralRoleOption)centralRoleOption.disabled=!r.auth_user_id;
  const operationalAdminOption=$('detailRole').querySelector('option[value="admin"]');
