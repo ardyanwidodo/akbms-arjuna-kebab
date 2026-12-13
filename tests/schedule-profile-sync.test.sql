@@ -322,3 +322,34 @@ begin
   ) then raise exception 'Existing active profile was not safely updated'; end if;
 end;
 $test$;
+
+
+-- An inactive manager cannot use ordinary assignment privileges, even if a
+-- stale branch-membership row remains. This models an old JWT after offboarding.
+insert into public.branch_memberships(user_id, branch_id, role)
+values (
+  '00000000-0000-0000-0000-000000000007',
+  '10000000-0000-0000-0000-000000000001',
+  'branch_manager'
+);
+
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000007', false);
+set role authenticated;
+
+do $test$
+begin
+  begin
+    perform public.akbms_assign_employee(
+      '00000000-0000-0000-0000-000000000008',
+      'Attempted by inactive manager', '080000000008',
+      '10000000-0000-0000-0000-000000000001', 'employee'
+    );
+    raise exception 'EXPECTED_INACTIVE_ACTOR_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_INACTIVE_ACTOR_REJECTION' then raise; end if;
+    if sqlerrm not like 'Akun Anda tidak aktif%' then raise; end if;
+  end;
+end;
+$test$;
+
+reset role;
