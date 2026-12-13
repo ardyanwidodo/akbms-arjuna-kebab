@@ -44,6 +44,9 @@ as $function$
   );
 $function$;
 
+revoke all on function public.can_operate_pos_branch(uuid) from public, anon;
+grant execute on function public.can_operate_pos_branch(uuid) to authenticated, service_role;
+
 -- Warehouse visibility is read-only for operational Admin. Only receipt is writable.
 create or replace function public.akbms_adjust_warehouse_stock(
   p_product_id uuid,
