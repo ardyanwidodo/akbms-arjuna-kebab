@@ -35,7 +35,10 @@ async function loadAttendanceSummary(){
  ]);
  if(attendanceResult.error)throw attendanceResult.error;if(settingsResult.error)throw settingsResult.error;
  const effective=new Map();
- (settingsResult.data||[]).forEach(x=>{if(!effective.has(x.employee_user_id))effective.set(x.employee_user_id,x.effective_from)});
+ (settingsResult.data||[]).forEach(x=>{
+  if(!effective.has(x.employee_user_id))effective.set(x.employee_user_id,[]);
+  effective.get(x.employee_user_id).push(x.effective_from);
+ });
  const daysByEmployee=new Map(),weeksByEmployee=new Map();
  (attendanceResult.data||[]).forEach(row=>{
   // Payroll attendance days and weekly incentive are based on check-in only.
@@ -44,8 +47,9 @@ async function loadAttendanceSummary(){
    if(!daysByEmployee.has(row.employee_user_id))daysByEmployee.set(row.employee_user_id,new Set());
    daysByEmployee.get(row.employee_user_id).add(date);
   }
-  const effectiveFrom=effective.get(row.employee_user_id);
-  if(!effectiveFrom||date<effectiveFrom)return;
+  const effectiveDates=effective.get(row.employee_user_id)||[];
+  // Historical pay settings remain effective for dates before a later rate change.
+  if(!effectiveDates.some(effectiveFrom=>effectiveFrom<=date))return;
   const weekday=(new Date(date+'T00:00:00Z').getUTCDay()+6)%7;
   const dayDate=new Date(date+'T00:00:00Z');if(Number.isNaN(dayDate.getTime()))return;const weekDate=new Date(dayDate.getTime()-weekday*86400000);const weekStart=[weekDate.getUTCFullYear(),String(weekDate.getUTCMonth()+1).padStart(2,'0'),String(weekDate.getUTCDate()).padStart(2,'0')].join('-');
   if(!weeksByEmployee.has(row.employee_user_id))weeksByEmployee.set(row.employee_user_id,new Map());
