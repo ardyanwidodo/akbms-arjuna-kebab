@@ -248,7 +248,7 @@ async function init(){
  }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
 }
 function activateTab(id){if(!['staff','branch','product','settings'].includes(id)||(!isOwner&&id==='settings')||(!isOwner&&!isGlobalManager&&(id==='product'||id==='branch'))||(isOperationalAdmin&&id!=='staff'))id='staff';document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===id));['staff','branch','product','settings'].forEach(x=>$(x).classList.toggle('hidden',x!==id));}
-$('detailRole').addEventListener('change',()=>{$('detailBranch').options[0].textContent=['central_admin','admin'].includes($('detailRole').value)?'Semua outlet (akses global)':$('detailRole').value==='branch_manager'?'Semua outlet (Manager global)':'Pilih outlet';});
+$('detailRole').addEventListener('change',()=>{const role=$('detailRole').value;const globalRole=['central_admin','admin'].includes(role);$('detailBranch').options[0].textContent=globalRole?'Semua outlet (akses global)':role==='branch_manager'?'Semua outlet (Manager global)':'Pilih outlet';if(globalRole)$('detailBranch').value='';});
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{activateTab(btn.dataset.tab);history.replaceState(null,'','#'+btn.dataset.tab);}));
 $('activeStaffBtn').addEventListener('click',()=>{employeeView='active';load();});
 $('pendingStaffBtn').addEventListener('click',()=>{employeeView='pending';load();});
