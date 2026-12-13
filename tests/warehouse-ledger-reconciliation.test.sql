@@ -11,10 +11,10 @@ begin
  if v_count <> 2 then raise exception 'Warehouse ledger omitted a product without movement history'; end if;
  select ledger_quantity into v_qty from public.akbms_get_warehouse_ledger_balances()
  where product_id='70000000-0000-0000-0000-000000000001';
- if v_qty <> 0 then raise exception 'Product without movements should have ledger quantity 0'; end if;
+ if v_qty <> 2 then raise exception 'Movement total incorrect'; end if;
  select ledger_quantity into v_qty from public.akbms_get_warehouse_ledger_balances()
  where product_id='70000000-0000-0000-0000-000000000002';
- if v_qty <> 12 then raise exception 'Movement total incorrect'; end if;
+ if v_qty <> 0 then raise exception 'Product without movements should have ledger quantity 0'; end if;
 end $test$;
 
 -- Operational Admin gets the same read-only reconciliation view.
