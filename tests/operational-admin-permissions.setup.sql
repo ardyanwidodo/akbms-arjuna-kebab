@@ -142,6 +142,22 @@ alter table public.operational_expenses enable row level security;
 alter table public.cash_sessions enable row level security;
 alter table storage.objects enable row level security;
 
+-- Recreate the production legacy policy so migration 025 proves it is removed.
+-- The real active-account-aware helper replaces this disposable stub in migration 004.
+create or replace function public.is_branch_member(target_branch uuid)
+returns boolean
+language sql
+stable
+as $function$
+  select true;
+$function$;
+
+create policy cash_session_read
+  on public.cash_sessions
+  for select
+  to authenticated
+  using (public.is_branch_member(branch_id));
+
 grant usage on schema public, storage to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 grant select on storage.objects to authenticated;
