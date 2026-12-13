@@ -1,0 +1,46 @@
+name: Schedule and profile database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*atomic_schedules_and_profile_sync.sql"
+      - "tests/schedule-profile-sync.*.sql"
+      - ".github/workflows/schedule-profile-db-tests.yml"
+  push:
+    branches:
+      - feature/atomic-schedules-profile-sync
+    paths:
+      - "supabase/migrations/*atomic_schedules_and_profile_sync.sql"
+      - "tests/schedule-profile-sync.*.sql"
+      - ".github/workflows/schedule-profile-db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create minimal AKBMS schema and fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/schedule-profile-sync.setup.sql
+      - name: Apply migration in disposable PostgreSQL
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000300_atomic_schedules_and_profile_sync.sql
+      - name: Test schedule atomicity, branch scope, and profile synchronization
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/schedule-profile-sync.test.sql
