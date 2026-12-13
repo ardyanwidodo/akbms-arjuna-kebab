@@ -21,3 +21,9 @@ alter function public.akbms_get_financial_report(date, date, uuid)
 
 alter function public.akbms_submit_daily_sales(uuid, date, jsonb, jsonb, text)
   set search_path = public, pg_temp;
+
+alter function public.akbms_issue_stock_to_branch(uuid, jsonb, text)
+  set search_path = public, pg_temp;
+
+alter function public.akbms_return_stock_to_warehouse(uuid, jsonb, text)
+  set search_path = public, pg_temp;
