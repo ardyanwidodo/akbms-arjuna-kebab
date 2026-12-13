@@ -68,7 +68,7 @@ begin
     raise exception 'Akun ini tidak memiliki hak mencatat stok gudang.';
   end if;
 
-  if v_is_admin and p_movement_type <> 'receipt' then
+  if p_movement_type is null then\n    raise exception 'Jenis pergerakan gudang wajib dipilih.';\n  end if;\n\n  if v_is_admin and p_movement_type <> 'receipt' then
     raise exception 'Admin hanya boleh mencatat barang masuk dari pemasok.';
   end if;
 
