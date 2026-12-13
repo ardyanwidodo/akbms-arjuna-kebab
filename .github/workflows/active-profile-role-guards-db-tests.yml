@@ -41,6 +41,6 @@ jobs:
       - name: Create minimal AKBMS role schema and fixtures
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-profile-role-guards.setup.sql
       - name: Apply role-guard migration in disposable PostgreSQL
-        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
       - name: Test active-profile authorization and preserved role semantics
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-profile-role-guards.test.sql
