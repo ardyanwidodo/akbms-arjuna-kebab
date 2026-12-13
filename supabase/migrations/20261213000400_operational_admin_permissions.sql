@@ -43,8 +43,7 @@ as $function$
 $function$;
 
 -- Warehouse visibility is read-only for operational Admin. Only receipt is writable.
-drop function if exists public.akbms_adjust_warehouse_stock(uuid,text,numeric,text);
-create function public.akbms_adjust_warehouse_stock(
+create or replace function public.akbms_adjust_warehouse_stock(
   p_product_id uuid,
   p_movement_type text,
   p_quantity numeric,
