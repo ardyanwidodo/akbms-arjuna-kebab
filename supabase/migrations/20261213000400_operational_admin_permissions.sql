@@ -148,12 +148,52 @@ set search_path = public, pg_temp
 as $function$
   select public.is_global_admin()
       or public.is_global_manager()
-      or public.is_operational_admin()
       or exists (
         select 1 from public.branch_memberships bm
         where bm.user_id = auth.uid()
           and bm.branch_id = target_branch
       );
+$function$;
+
+-- Admin needs read-only direct-use stock summary without broadening
+-- is_branch_member(), which is also used by expense INSERT policies.
+create or replace function public.akbms_get_branch_direct_use_stock(p_branch_id uuid)
+returns table(product_id uuid, quantity_available numeric)
+language plpgsql
+security definer
+set search_path = public
+as $function$
+begin
+  if auth.uid() is null then
+    raise exception 'Silakan login terlebih dahulu.';
+  end if;
+  if not (
+    public.is_operational_admin()
+    or public.is_branch_member(p_branch_id)
+    or public.can_manage_branch(p_branch_id)
+  ) then
+    raise exception 'Anda tidak memiliki akses ke stok outlet ini.';
+  end if;
+
+  return query
+  select p.id,
+    coalesce(sum(greatest(
+      0,
+      round(r.quantity_received * p.stock_conversion_factor,3)
+      - r.quantity_returned_base
+      - coalesce(u.used_base,0)
+    )),0) / nullif(p.stock_conversion_factor,0) as quantity_available
+  from public.products p
+  left join public.branch_direct_use_receipts r
+    on r.product_id=p.id and r.branch_id=p_branch_id
+  left join lateral (
+    select sum(a.quantity_base) as used_base
+    from public.branch_direct_use_allocations a
+    where a.receipt_id=r.id
+  ) u on true
+  where p.inventory_mode='direct_use'
+  group by p.id,p.stock_conversion_factor;
+end;
 $function$;
 
 -- Admin may inspect cash reconciliation totals but cannot open, close, or hand over cash.
