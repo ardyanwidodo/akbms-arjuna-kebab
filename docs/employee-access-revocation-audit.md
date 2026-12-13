@@ -1013,3 +1013,25 @@ Updated policies: attendance read, branch-membership read, employee-schedule rea
 Disposable PostgreSQL 16 tests passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49062729477. The first attempt caught a syntax error in the test-only `storage.foldername` fixture; that fixture was corrected before the passing run.
 
 **Explicitly not changed:** employee KTP upload/invitation policies (PR #1 must preserve its pending-invitation exception); payroll self-read (requires a decision on former employees' historical payslip access); dormant profile UPDATE policy (authenticated currently lacks UPDATE privilege). PR #9 is draft and depends on PRs #6–#8. No production policy or object was changed.
+
+
+## Twentieth-pass follow-up: Owner-only offboarding transaction drafted and tested
+
+Draft PR #10 now adds a database transaction and replaces the legacy archive Edge Function.
+
+Database transaction:
+- Requires an active Owner and rejects a target holding the global Owner role.
+- Uses the same per-target Auth UID advisory lock as ordinary assignment, then locks the employee record and checks that its account link did not change.
+- Marks the employee record resigned, sets the linked profile inactive, removes all branch memberships, revokes/expirs pending invitations, and writes an immutable audit event with prior branch/role snapshot and request ID.
+- Preserves Auth user, profile row, schedules, attendance, payroll, and private documents. Unlinked employee records can be marked resigned too.
+- Request-ID retries are idempotent; audit reads are Owner-only and direct authenticated/service-role audit writes are revoked.
+
+Edge Function:
+- Keeps JWT verification enabled and independently verifies the caller.
+- Calls the Owner-only database RPC with the caller JWT; actor identity comes from `auth.uid()`, not a client-supplied UUID.
+- Bans the target Auth account only after the database transaction commits. If the Auth ban fails, returns a retryable HTTP 202 partial-success response; the same request ID can safely retry.
+- Existing access JWTs are not instantly invalidated by a ban and can remain cryptographically valid until expiry. The active-profile/RLS/Storage gates deny AKBMS data access immediately after database offboarding. No refresh tokens or Auth internals are read or modified.
+
+Disposable PostgreSQL 16 integration tests and TypeScript syntax validation passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49063172256.
+
+PR #10 remains draft and depends on the ordered PR #6–#9 chain. No production migration, Edge Function deployment, Auth account, session, or business record was changed. Full Supabase staging and true concurrent assignment/offboarding tests remain mandatory.
