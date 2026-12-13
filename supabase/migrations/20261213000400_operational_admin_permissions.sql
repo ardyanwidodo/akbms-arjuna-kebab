@@ -30,7 +30,13 @@ stable
 security definer
 set search_path = public, pg_temp
 as $function$
-  select auth.uid() is not null and (
+  select auth.uid() is not null
+    and target_branch is not null
+    and exists (
+      select 1 from public.branches b
+      where b.id = target_branch and b.is_active = true
+    )
+    and (
       public.is_global_admin()
       or public.is_global_manager()
       or public.is_operational_admin()
@@ -41,7 +47,7 @@ as $function$
           and bm.branch_id = target_branch
           and bm.role = 'employee'::public.akbms_role
       )
-  );
+    );
 $function$;
 
 revoke all on function public.can_operate_pos_branch(uuid) from public, anon;
