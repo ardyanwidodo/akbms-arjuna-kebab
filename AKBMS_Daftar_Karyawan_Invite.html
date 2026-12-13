@@ -18,11 +18,14 @@ $('f').addEventListener('submit',async ev=>{ev.preventDefault();const name=$('nm
 const btn=$('go');btn.disabled=true;btn.textContent='Memproses…';try{
 const {data:created,error:ce}=await sb.functions.invoke('akbms-employee-registration',{body:{action:'register',token,email,password,full_name:name,phone}});if(ce)throw ce;if(created?.error)throw Error(created.error);
 const {data:auth,error:ae}=await sb.auth.signInWithPassword({email,password});if(ae)throw ae;
-const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=auth.user.id+'/'+crypto.randomUUID()+'.'+ext;
-const {error:ue}=await sb.storage.from('employee-ktp').upload(path,file,{contentType:file.type,upsert:false});if(ue)throw ue;
+// Stable per-account path makes retries reuse the original private KTP object instead of leaving orphaned copies.
+const path=auth.user.id+'/registration-ktp';
+const {error:ue}=await sb.storage.from('employee-ktp').upload(path,file,{contentType:file.type,upsert:false});
+// A 409 means the same account already uploaded its KTP during an earlier interrupted attempt; reuse that path.
+if(ue&&String(ue.statusCode)!=='409')throw ue;
 const {data:complete,error:fe}=await sb.rpc('akbms_complete_employee_invited_onboarding',{p_full_name:name,p_phone:phone,p_ktp_path:path,p_token:token});if(fe)throw fe;if(complete?.success!==true)throw Error('Pendaftaran belum dapat diselesaikan.');
 $('f').classList.add('hidden');$('done').classList.remove('hidden');say('Pendaftaran berhasil. Email tidak perlu diverifikasi.');history.replaceState({},document.title,location.pathname);
-}catch(err){say('Pendaftaran belum selesai: '+(err.message||String(err))+'. Bila akun sudah dibuat, gunakan email dan password yang sama saat mencoba kembali.',true)}finally{btn.disabled=false;btn.textContent='Kirim Pendaftaran'}});
+}catch(err){say('Pendaftaran belum selesai: '+(err.message||String(err))+'. Bila akun sudah dibuat, gunakan email dan password yang sama serta KTP yang sama saat mencoba kembali.',true)}finally{btn.disabled=false;btn.textContent='Kirim Pendaftaran'}});
 start().catch(e=>say(e.message||String(e),true));
 })();
 </script></body></html>
