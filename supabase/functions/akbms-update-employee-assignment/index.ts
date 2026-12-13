@@ -11,7 +11,7 @@ Deno.serve(async (req: Request) => {
   const out = (value: unknown, status = 200) =>
     new Response(JSON.stringify(value), {
       status,
-      headers: { ...cors, "Content-Type": "application/json" },
+      headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store, max-age=0" },
     });
 
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
