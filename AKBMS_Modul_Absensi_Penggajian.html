@@ -8,7 +8,7 @@
 <section id="app" class="hidden">
 <section class="card"><h2>Periode dan outlet</h2><div class="grid"><div><label>Outlet</label><select id="branch"></select></div><div><label>Bulan penggajian</label><input id="month" type="month" required></div></div><p class="muted">Penggajian dibuat per outlet dan per bulan. Sistem mengambil transaksi POS yang dilakukan oleh akun karyawan masing-masing. Transaksi yang dibatalkan tidak dihitung.</p><button id="generate">Buat Rekap Penggajian</button></section>
 <section id="ratesCard" class="card hidden"><h2>Pengaturan gaji karyawan</h2><p class="muted">Hanya Owner yang dapat mengubah tarif. Tarif berlaku mulai tanggal efektif yang dipilih.</p><form id="rateForm"><label>Karyawan</label><select id="employee" required></select><div class="grid"><div><label>Gaji per hari (Rp)</label><input id="dailyWage" type="number" min="0" step="1000" required></div><div><label>Insentif jika hadir 6 kali per minggu (Rp)</label><input id="weeklyBonus" type="number" min="0" step="1000" required></div></div><label>Berlaku mulai tanggal</label><input id="effective" type="date" required><button id="saveRate">Simpan Tarif Gaji</button></form></section>
-<section class="card"><h2>Rekap kehadiran bulanan</h2><p class="muted">Jumlah hari masuk dihitung dari satu absensi masuk per hari. Minggu insentif dihitung jika hadir minimal 6 hari dalam Senin–Minggu dan hari Minggunya berada di bulan terpilih.</p><button id="refreshAttendance" class="secondary">Muat Rekap Kehadiran</button><div id="attendanceSummary" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>
+<section class="card"><h2>Rekap kehadiran bulanan</h2><p class="muted">Jumlah hari masuk dihitung dari satu absensi masuk per hari. Minggu insentif dihitung jika hadir minimal 6 hari dalam Senin–Minggu dan hari Minggunya berada di bulan terpilih.</p><button id="refreshAttendance" class="secondary">Muat Rekap Kehadiran</button><div id="attendanceSummary" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div><h3>Rincian absensi terbaru</h3><div id="attendanceDetails" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>
 <section class="card"><h2>Riwayat penggajian</h2><div id="runs" class="scroll"><p class="muted">Pilih outlet dan bulan.</p></div></section>
 <section class="card"><h2>Rincian gaji</h2><div id="items" class="scroll"><p class="muted">Pilih salah satu periode penggajian.</p></div></section>
 </section></main>
@@ -30,7 +30,7 @@ async function loadAttendanceSummary(){
  const ids=[...profileMap.keys()];
  if(!ids.length){$('attendanceSummary').innerHTML='<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';return}
  const [attendanceResult,settingsResult]=await Promise.all([
-  sb.from('attendance_records').select('employee_user_id,recorded_at').eq('branch_id',bid).eq('attendance_type','check_in').in('employee_user_id',ids).gte('recorded_at',from).lt('recorded_at',to).order('recorded_at'),
+  sb.from('attendance_records').select('employee_user_id,recorded_at,attendance_type,photo_path,latitude,longitude,location_accuracy_m,notes').eq('branch_id',bid).eq('attendance_type','check_in').in('employee_user_id',ids).gte('recorded_at',from).lt('recorded_at',to).order('recorded_at'),
   sb.from('employee_pay_settings').select('employee_user_id,effective_from').eq('branch_id',bid).eq('is_active',true).in('employee_user_id',ids).lte('effective_from',period.end).order('effective_from',{ascending:false})
  ]);
  if(attendanceResult.error)throw attendanceResult.error;if(settingsResult.error)throw settingsResult.error;
@@ -60,6 +60,17 @@ async function loadAttendanceSummary(){
   return {name,days:days.size,qualifying};
  }).sort((a,b)=>b.days-a.days||a.name.localeCompare(b.name));
  $('attendanceSummary').innerHTML=rows.length?'<table><thead><tr><th>Karyawan</th><th>Hari masuk</th><th>Minggu memenuhi syarat insentif</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.days+'</b></td><td>'+x.qualifying+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';
+ const detailRows=(attendanceResult.data||[]).slice().sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at)).slice(0,100);
+ const photoUrls=new Map();
+ await Promise.all(detailRows.filter(x=>x.photo_path).map(async x=>{
+  try{const {data,error}=await sb.storage.from('attendance-photos').createSignedUrl(x.photo_path,120);if(!error&&data?.signedUrl)photoUrls.set(x.photo_path,data.signedUrl);}catch(_){}
+ }));
+ $('attendanceDetails').innerHTML=detailRows.length?'<table><thead><tr><th>Waktu</th><th>Karyawan</th><th>Jenis</th><th>Lokasi GPS</th><th>Akurasi</th><th>Foto</th></tr></thead><tbody>'+detailRows.map(x=>{
+  const location=x.latitude!=null&&x.longitude!=null?Number(x.latitude).toFixed(6)+', '+Number(x.longitude).toFixed(6):'—';
+  const accuracy=x.location_accuracy_m==null?'—':Number(x.location_accuracy_m).toFixed(1)+' m';
+  const photo=photoUrls.get(x.photo_path);
+  return '<tr><td>'+esc(new Date(x.recorded_at).toLocaleString('id-ID'))+'</td><td>'+esc(profileMap.get(x.employee_user_id)||x.employee_user_id.slice(0,8))+'</td><td>'+esc(x.attendance_type==='check_in'?'Masuk':x.attendance_type==='check_out'?'Pulang':x.attendance_type)+'</td><td>'+esc(location)+'</td><td>'+esc(accuracy)+'</td><td>'+(photo?'<a href="'+esc(photo)+'" target="_blank" rel="noopener">Lihat foto</a>':'—')+'</td></tr>';
+ }).join('')+'</tbody></table>':'<p class="muted">Belum ada catatan absensi pada periode ini.</p>';
 }
 async function loadEmployees(){const bid=$('branch').value;const {data:m,error}=await sb.from('branch_memberships').select('user_id,role').eq('branch_id',bid).eq('role','employee');if(error)throw error;const ids=(m||[]).map(x=>x.user_id);let p=[];if(ids.length){const {data,error:pe}=await sb.from('profiles').select('id,full_name').in('id',ids).order('full_name');if(pe)throw pe;p=data||[]}profileMap=new Map(p.map(x=>[x.id,x.full_name]));$('employee').innerHTML=p.map(x=>'<option value="'+x.id+'">'+esc(x.full_name)+'</option>').join('');if(!p.length)$('employee').innerHTML='<option value="">Belum ada karyawan</option>'}
 async function loadRuns(){const {data,error}=await sb.from('payroll_runs').select('id,branch_id,period_start,period_end,status,generated_at,approved_at,paid_at,payment_reference').eq('branch_id',$('branch').value).order('period_start',{ascending:false}).limit(24);if(error)throw error;const target=monthRange();const rows=data||[];$('runs').innerHTML=rows.length?'<table><thead><tr><th>Periode</th><th>Status</th><th>Dibuat</th><th>Aksi</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.period_start)+' – '+esc(x.period_end)+'</td><td><span class="pill">'+esc(x.status)+'</span></td><td>'+new Date(x.generated_at).toLocaleDateString('id-ID')+'</td><td><button data-open="'+x.id+'" class="secondary">Lihat</button></td></tr>').join('')+'</tbody></table>':'<p class="muted">Belum ada rekap penggajian untuk outlet ini.</p>';const match=rows.find(x=>x.period_start===target.start&&x.period_end===target.end);if(match)await showRun(match.id)}
