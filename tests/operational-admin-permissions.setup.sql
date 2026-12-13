@@ -142,6 +142,36 @@ alter table public.operational_expenses enable row level security;
 alter table public.cash_sessions enable row level security;
 alter table storage.objects enable row level security;
 
+-- Preserve the existing production cashier read scope for POS and outlet expenses.
+create policy pos_transactions_read_member
+  on public.pos_transactions for select to authenticated
+  using (public.is_branch_member(branch_id));
+
+create policy pos_items_read_member
+  on public.pos_transaction_items for select to authenticated
+  using (exists (
+    select 1 from public.pos_transactions t
+    where t.id=pos_transaction_items.transaction_id
+      and public.is_branch_member(t.branch_id)
+  ));
+
+create policy pos_item_addons_read_member
+  on public.pos_transaction_item_addons for select to authenticated
+  using (exists (
+    select 1
+    from public.pos_transaction_items i
+    join public.pos_transactions t on t.id=i.transaction_id
+    where i.id=pos_transaction_item_addons.transaction_item_id
+      and public.is_branch_member(t.branch_id)
+  ));
+
+create policy operational_expenses_read_access
+  on public.operational_expenses for select to authenticated
+  using (
+    (branch_id is null and public.is_global_admin())
+    or (branch_id is not null and public.is_branch_member(branch_id))
+  );
+
 -- Recreate the production legacy policy so migration 025 proves it is removed.
 -- The real active-account-aware helper replaces this disposable stub in migration 004.
 create or replace function public.is_branch_member(target_branch uuid)
