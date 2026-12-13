@@ -73,6 +73,7 @@ insert into public.profiles(id,full_name,is_active) values
  ('00000000-0000-0000-0000-000000000007','Central Admin',true),
  ('00000000-0000-0000-0000-000000000008','Resigned Owner',true),
  ('00000000-0000-0000-0000-000000000009','Inactive Target',false),
+ ('00000000-0000-0000-0000-000000000011','Inactive Link Target',false),
  ('00000000-0000-0000-0000-000000000012','Active Orphan',true);
 
 insert into public.branches(id,branch_name,is_active) values
