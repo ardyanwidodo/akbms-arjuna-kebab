@@ -45,8 +45,11 @@ begin
   if v_transfer.status <> 'issued' then
     raise exception 'Pengiriman ini sudah ditutup/dikembalikan.';
   end if;
-  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+  if jsonb_typeof(p_items) is distinct from 'array' then
     raise exception 'Data pengembalian wajib berupa daftar produk yang tidak kosong.';
+  end if;
+  if jsonb_array_length(p_items) = 0 then
+    raise exception 'Data pengembalian wajib memuat sedikitnya satu produk.';
   end if;
 
   -- Validate the entire payload before applying any stock movement.
@@ -63,7 +66,7 @@ begin
   if exists (
     select 1
     from jsonb_array_elements(p_items) e(value)
-    group by e.value->>'product_id'
+    group by (e.value->>'product_id')::uuid
     having count(*) > 1
   ) then
     raise exception 'Produk yang sama tidak boleh muncul lebih dari satu kali dalam daftar pengembalian.';
@@ -103,7 +106,7 @@ begin
   loop
     select value into v_item
     from jsonb_array_elements(p_items)
-    where value->>'product_id' = v_line.product_id::text;
+    where (value->>'product_id')::uuid = v_line.product_id;
 
     v_return := (v_item->>'quantity_returned')::numeric;
     if v_return < 0 then
