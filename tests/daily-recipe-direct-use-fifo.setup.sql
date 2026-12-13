@@ -1,3 +1,6 @@
+create role anon nologin;
+create role authenticated nologin;
+
 create table public.products (
   id uuid primary key,
   inventory_mode text not null check (inventory_mode in ('standard','direct_use')),
