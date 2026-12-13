@@ -76,19 +76,19 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 <div class="field"><label>Nama outlet *</label><input name="branch_name" required maxlength="120"></div>
 <div class="field full"><label>Alamat</label><textarea name="address" maxlength="500"></textarea></div>
 <div class="field full"><label>Koordinat GPS outlet *</label><p class="muted">Ambil titik GPS saat berada tepat di lokasi outlet. Koordinat ini menjadi pusat radius absensi Kasir.</p><div class="grid" style="margin-top:0"><div class="field"><label>Latitude *</label><input name="latitude" id="newBranchLatitude" type="number" step="any" min="-90" max="90" required placeholder="-6.XXXXXX"></div><div class="field"><label>Longitude *</label><input name="longitude" id="newBranchLongitude" type="number" step="any" min="-180" max="180" required placeholder="106.XXXXXX"></div></div><div class="actions"><button type="button" class="secondary" id="captureBranchGps">Ambil koordinat GPS saya</button><span id="branchGpsStatus" class="muted">Belum mengambil GPS.</span></div> <p class="muted">Jika GPS perangkat gagal, koordinat dapat dimasukkan manual dari pin Google Maps. Pastikan titik berada tepat di outlet; jangan gunakan lokasi Anda saat ini jika tidak sedang berada di outlet.</p></div>
-<div class="field"><label>Radius absensi Kasir (meter)</label><input name="geofence_radius_m" type="number" min="10" max="1000" step="1" value="100" required></div>
+<div class="field"><label>Radius absensi Kasir (tetap)</label><input name="geofence_radius_m" type="number" value="100" readonly required></div>
 <div class="field"><label>Geofence absensi</label><select name="geofence_enabled"><option value="true" selected>Aktif</option><option value="false">Nonaktif sementara</option></select></div>
 <div class="field"><label>Status outlet</label><select name="is_active"><option value="true">Aktif</option><option value="false">Tidak aktif</option></select></div>
 </div><div class="actions"><button type="submit">Simpan outlet</button></div></form><div id="branchList" class="list"></div>
 <div class="panel" id="branchGeoEditor" style="margin-top:14px">
 <h3>Perbarui GPS outlet yang sudah ada</h3>
-<p class="muted">Gunakan ini untuk melengkapi koordinat outlet lama atau mengubah radius absensi. Ambil GPS saat berada tepat di lokasi outlet. Geofence aktif akan membatasi absensi Kasir sesuai radius yang tersimpan.</p>
+<p class="muted">Gunakan ini untuk melengkapi atau memperbaiki koordinat outlet lama. Radius absensi Kasir ditetapkan 100 meter. Ambil GPS saat berada tepat di lokasi outlet.</p>
 <form id="branchGeoForm">
 <div class="field"><label>Outlet</label><select id="geoBranch" required></select></div>
 <div class="grid">
 <div class="field"><label>Latitude *</label><input id="existingBranchLatitude" type="number" step="any" min="-90" max="90" required></div>
 <div class="field"><label>Longitude *</label><input id="existingBranchLongitude" type="number" step="any" min="-180" max="180" required></div>
-<div class="field"><label>Radius absensi Kasir (meter)</label><input id="existingBranchRadius" type="number" min="10" max="1000" step="1" required></div>
+<div class="field"><label>Radius absensi Kasir (tetap)</label><input id="existingBranchRadius" type="number" value="100" readonly required></div>
 <div class="field"><label>Geofence absensi</label><select id="existingBranchGeofence"><option value="true">Aktif</option><option value="false">Nonaktif sementara</option></select></div>
 </div>
 <div class="actions"><button type="button" class="secondary" id="captureExistingBranchGps">Ambil koordinat GPS saya</button><span id="existingBranchGpsStatus" class="muted">Belum mengambil GPS.</span></div>
@@ -306,7 +306,7 @@ $('branchGeoForm').addEventListener('submit',async ev=>{
  const branchId=$('geoBranch').value,latitude=Number($('existingBranchLatitude').value),longitude=Number($('existingBranchLongitude').value),radius=Number($('existingBranchRadius').value),enabled=$('existingBranchGeofence').value==='true';
  if(!branchId){show('Pilih outlet terlebih dahulu.',true);return;}
  if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180){show('Koordinat GPS outlet tidak valid.',true);return;}
- if(!Number.isInteger(radius)||radius<10||radius>1000){show('Radius absensi harus antara 10 sampai 1.000 meter.',true);return;}
+ if(radius!==100){show('Radius absensi Kasir ditetapkan 100 meter.',true);return;}
  btn.disabled=true;
  try{
   const {error}=await sb.rpc('akbms_update_branch_geofence',{p_branch_id:branchId,p_latitude:latitude,p_longitude:longitude,p_geofence_radius_m:radius,p_geofence_enabled:enabled});
@@ -318,7 +318,7 @@ $('branchGeoForm').addEventListener('submit',async ev=>{
  }catch(e){show('Pengaturan GPS gagal disimpan: '+(e.message||String(e)),true);}
  finally{btn.disabled=false;}
 });
-bindForm('branchForm','branches',f=>{const lat=Number(val(f,'latitude')),lon=Number(val(f,'longitude')),radius=Number(val(f,'geofence_radius_m'));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)throw new Error('Koordinat GPS outlet tidak valid.');if(!Number.isFinite(radius)||radius<10||radius>1000)throw new Error('Radius absensi harus antara 10 sampai 1.000 meter.');return {branch_code:val(f,'branch_code').toUpperCase(),branch_name:val(f,'branch_name'),address:val(f,'address')||null,latitude:lat,longitude:lon,geofence_radius_m:radius,geofence_enabled:val(f,'geofence_enabled')==='true',is_active:val(f,'is_active')==='true'};},'Outlet berhasil disimpan. Manager otomatis mendapat akses pengelolaan ke outlet yang dibuat.');
+bindForm('branchForm','branches',f=>{const lat=Number(val(f,'latitude')),lon=Number(val(f,'longitude')),radius=Number(val(f,'geofence_radius_m'));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)throw new Error('Koordinat GPS outlet tidak valid.');if(radius!==100)throw new Error('Radius absensi Kasir ditetapkan 100 meter.');return {branch_code:val(f,'branch_code').toUpperCase(),branch_name:val(f,'branch_name'),address:val(f,'address')||null,latitude:lat,longitude:lon,geofence_radius_m:radius,geofence_enabled:val(f,'geofence_enabled')==='true',is_active:val(f,'is_active')==='true'};},'Outlet berhasil disimpan. Manager otomatis mendapat akses pengelolaan ke outlet yang dibuat.');
 bindForm('productForm','products',f=>({sku:val(f,'sku').toUpperCase(),product_name:val(f,'product_name'),unit:val(f,'unit'),sale_price:Number(val(f,'sale_price')),cost_price:Number(val(f,'cost_price')),is_active:val(f,'is_active')==='true',created_by:uid}),'Menu / produk berhasil disimpan.');
 init();
 })();
