@@ -30,7 +30,7 @@ async function loadAttendanceSummary(){
  const ids=[...profileMap.keys()];
  if(!ids.length){$('attendanceSummary').innerHTML='<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';return}
  const [attendanceResult,settingsResult]=await Promise.all([
-  sb.from('attendance_records').select('employee_user_id,recorded_at,attendance_type,photo_path,latitude,longitude,location_accuracy_m,notes').eq('branch_id',bid).eq('attendance_type','check_in').in('employee_user_id',ids).gte('recorded_at',from).lt('recorded_at',to).order('recorded_at'),
+  sb.from('attendance_records').select('employee_user_id,recorded_at,attendance_type,photo_path,latitude,longitude,location_accuracy_m,notes').eq('branch_id',bid).in('employee_user_id',ids).gte('recorded_at',from).lt('recorded_at',to).order('recorded_at'),
   sb.from('employee_pay_settings').select('employee_user_id,effective_from').eq('branch_id',bid).eq('is_active',true).in('employee_user_id',ids).lte('effective_from',period.end).order('effective_from',{ascending:false})
  ]);
  if(attendanceResult.error)throw attendanceResult.error;if(settingsResult.error)throw settingsResult.error;
@@ -60,7 +60,7 @@ async function loadAttendanceSummary(){
   return {name,days:days.size,qualifying};
  }).sort((a,b)=>b.days-a.days||a.name.localeCompare(b.name));
  $('attendanceSummary').innerHTML=rows.length?'<table><thead><tr><th>Karyawan</th><th>Hari masuk</th><th>Minggu memenuhi syarat insentif</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.name)+'</td><td><b>'+x.days+'</b></td><td>'+x.qualifying+'</td></tr>').join('')+'</tbody></table>':'<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';
- const detailRows=(attendanceResult.data||[]).slice().sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at)).slice(0,100);
+ const detailRows=(attendanceResult.data||[]).filter(x=>{if(!x.recorded_at)return false;const d=new Date(new Date(x.recorded_at).getTime()+7*60*60*1000).toISOString().slice(0,10);return d>=period.start&&d<=period.end;}).slice().sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at)).slice(0,200);
  const photoUrls=new Map();
  await Promise.all(detailRows.filter(x=>x.photo_path).map(async x=>{
   try{const {data,error}=await sb.storage.from('attendance-photos').createSignedUrl(x.photo_path,120);if(!error&&data?.signedUrl)photoUrls.set(x.photo_path,data.signedUrl);}catch(_){}
