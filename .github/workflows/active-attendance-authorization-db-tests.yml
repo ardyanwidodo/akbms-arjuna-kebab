@@ -43,7 +43,7 @@ jobs:
       - name: Create minimal Supabase-compatible attendance schema
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-attendance-authorization.setup.sql
       - name: Apply shared active-profile authorization helper
-        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
       - name: Apply attendance active-profile guard
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000600_active_attendance_authorization.sql
       - name: Test attendance authorization
