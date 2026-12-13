@@ -66,7 +66,7 @@ main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
    </div></details>
    <details class="group"><summary><span class="menu-icon">♙</span><span><strong>Karyawan & jadwal</strong><small>Cabang, shift, absensi, gaji</small></span><i>⌄</i></summary><div class="group-links">
     <a data-roles="owner" href="AKBMS_Modul_Absensi_GEOFENCE.html">Cabang & Karyawan <b>›</b></a>
-    <a data-roles="owner,admin,manajer_global,manajer_cabang" href="AKBMS_Jadwal_Manager.html">Jadwal & Shift <b>›</b></a>
+    <a data-roles="owner,admin,manajer_global,manajer_cabang" href="AKBMS_Data_Master.html#staff">Data Karyawan <b>›</b></a>\n    <a data-roles="owner,admin,manajer_global,manajer_cabang" href="AKBMS_Jadwal_Manager.html">Jadwal & Shift <b>›</b></a>
     <a data-roles="manajer_global,manajer_cabang,karyawan" href="AKBMS_Absensi_Karyawan.html">Absensi <b>›</b></a>
     <a data-roles="owner,admin,manajer_global,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_Penggajian.html">Penggajian Outlet <b>›</b></a>
     <a data-roles="owner" href="AKBMS_Penggajian_Pusat.html">Penggajian Pusat <b>›</b></a>
@@ -97,7 +97,7 @@ main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
   localStorage.setItem('akbms_supabase_url',url);localStorage.setItem('akbms_supabase_anon_key',key);
   try{return window.supabase.createClient(url,key)}catch(e){return null}
  };
- const roleLabel=(r,branchId)=>r==='branch_manager'?(branchId===null?'Manager Global':'Manager Cabang'):({owner:'Owner',central_admin:'Admin',admin_pusat:'Admin',manajer_global:'Manager Global',manajer_cabang:'Manager Cabang',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
+ const roleLabel=(r,branchId)=>r==='branch_manager'?(branchId===null?'Manager Global':'Manager Cabang'):({owner:'Owner',central_admin:'Admin Pusat',admin_pusat:'Admin Pusat',admin:'Admin Operasional',manajer_global:'Manager Global',manajer_cabang:'Manager Cabang',karyawan:'Karyawan',employee:'Karyawan'}[r]||r||'Pengguna');
  async function init(){
   const sb=client();
   if(!sb){$('loginRequired').classList.remove('hidden');return}
