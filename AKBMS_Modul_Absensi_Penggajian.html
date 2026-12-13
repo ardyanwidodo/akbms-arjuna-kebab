@@ -38,7 +38,8 @@ async function loadAttendanceSummary(){
  (settingsResult.data||[]).forEach(x=>{if(!effective.has(x.employee_user_id))effective.set(x.employee_user_id,x.effective_from)});
  const daysByEmployee=new Map(),weeksByEmployee=new Map();
  (attendanceResult.data||[]).forEach(row=>{
-  if(!row.recorded_at)return;const d=new Date(row.recorded_at);if(Number.isNaN(d.getTime()))return;const local=new Date(d.getTime()+7*60*60*1000);if(Number.isNaN(local.getTime()))return;const date=local.toISOString().slice(0,10);
+  // Payroll attendance days and weekly incentive are based on check-in only.
+  if(row.attendance_type!=='check_in'||!row.recorded_at)return;const d=new Date(row.recorded_at);if(Number.isNaN(d.getTime()))return;const local=new Date(d.getTime()+7*60*60*1000);if(Number.isNaN(local.getTime()))return;const date=local.toISOString().slice(0,10);
   if(date>=period.start&&date<=period.end){
    if(!daysByEmployee.has(row.employee_user_id))daysByEmployee.set(row.employee_user_id,new Set());
    daysByEmployee.get(row.employee_user_id).add(date);
