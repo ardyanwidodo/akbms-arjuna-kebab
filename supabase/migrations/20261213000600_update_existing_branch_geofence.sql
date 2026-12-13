@@ -30,10 +30,8 @@ begin
      or p_longitude < -180 or p_longitude > 180 then
     raise exception 'Koordinat GPS outlet tidak valid.';
   end if;
-  if p_geofence_radius_m is null
-     or p_geofence_radius_m < 10
-     or p_geofence_radius_m > 1000 then
-    raise exception 'Radius absensi harus 10 sampai 1.000 meter.';
+  if p_geofence_radius_m is distinct from 100 then
+    raise exception 'Radius absensi Kasir ditetapkan 100 meter.';
   end if;
 
   update public.branches
