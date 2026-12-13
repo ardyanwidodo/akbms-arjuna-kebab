@@ -989,3 +989,16 @@ Draft PR #7 replaces `public.akbms_record_attendance` with the existing attendan
 - PR #7 is draft and depends on PR #6. No production database or Storage data was changed.
 
 Remaining direct-authorization review includes the financial report and admin overview RPCs, plus self-scoped RLS/Storage paths. Full Supabase staging and old-JWT tests remain release blockers.
+
+
+## Eighteenth-pass follow-up: direct reporting RPCs now check actor state
+
+Draft PR #8 adds active-actor checks to `akbms_admin_read_overview()` and `akbms_get_financial_report(date,date,uuid)`. Both previously made role decisions directly from membership rows, bypassing the new shared-helper gate.
+
+- Owner/Admin Pusat overview access remains intact; employees and managers remain excluded.
+- Owner, global Manager, and branch Manager financial-report scopes remain intact; Admin Pusat and employees remain excluded.
+- Inactive profiles and active profiles linked to resigned/non-active employee records are denied, even with stale memberships.
+- Both SECURITY DEFINER RPCs use an empty search_path and remain authenticated-only.
+- Disposable PostgreSQL 16 tests passed: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49062506781.
+
+PR #8 remains draft and depends on PR #7 and PR #6. No production migration was applied. Remaining work includes self-scoped RLS/Storage policies, invitation-specific exceptions, and a full staging suite.
