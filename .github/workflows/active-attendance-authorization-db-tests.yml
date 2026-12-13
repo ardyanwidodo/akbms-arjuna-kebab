@@ -14,6 +14,7 @@ on:
       - security/active-attendance-authorization
     paths:
       - "supabase/migrations/*active_attendance_authorization.sql"
+      - "supabase/migrations/*enforce_cashier_geofence.sql"
       - "supabase/migrations/*active_profile_role_guards.sql"
       - "tests/active-attendance-authorization.*.sql"
       - ".github/workflows/active-attendance-authorization-db-tests.yml"
