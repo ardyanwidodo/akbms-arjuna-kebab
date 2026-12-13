@@ -43,7 +43,7 @@ jobs:
       - name: Create minimal Supabase-compatible assignment schema
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-service-role-assignment.setup.sql
       - name: Apply shared active-profile authorization helper
-        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
       - name: Apply service-role assignment guards
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001000_active_service_role_assignment_guards.sql
       - name: Test service-role assignment authorization and account-state gates
