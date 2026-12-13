@@ -40,6 +40,11 @@ jobs:
       PGPASSWORD: postgres
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check archive Edge Function TypeScript syntax
+        run: node --experimental-strip-types --check supabase/functions/akbms-archive-employee/index.ts
       - name: Create minimal Supabase-compatible employee schema
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/transactional-employee-offboarding.setup.sql
       - name: Apply shared active-profile authorization helper
