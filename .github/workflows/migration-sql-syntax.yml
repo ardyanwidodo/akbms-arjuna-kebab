@@ -1,0 +1,41 @@
+name: Migration SQL syntax validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*.sql"
+      - ".github/workflows/migration-sql-syntax.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*.sql"
+      - ".github/workflows/migration-sql-syntax.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parse-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL SQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Parse every migration file
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from pglast import parse_sql
+
+          files = sorted(Path("supabase/migrations").glob("*.sql"))
+          if not files:
+              raise SystemExit("No migration files found")
+          for path in files:
+              parse_sql(path.read_text(encoding="utf-8"))
+              print(f"OK {path}")
+          print(f"Validated {len(files)} migration files")
+          PY

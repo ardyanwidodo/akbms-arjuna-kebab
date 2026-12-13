@@ -1,0 +1,29 @@
+name: Employee registration Edge Function type check
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/akbms-employee-registration/**"
+      - ".github/workflows/employee-registration-edge-function.yml"
+  push:
+    branches:
+      - "integration/v2-security-admin-reconcile"
+    paths:
+      - "supabase/functions/akbms-employee-registration/**"
+      - ".github/workflows/employee-registration-edge-function.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deno-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check employee registration function
+        run: deno check supabase/functions/akbms-employee-registration/index.ts

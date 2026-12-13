@@ -1,0 +1,56 @@
+name: Transactional employee offboarding database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*transactional_employee_offboarding.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "tests/transactional-employee-offboarding.*.sql"
+      - ".github/workflows/transactional-employee-offboarding-db-tests.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+      - security/transactional-employee-offboarding
+    paths:
+      - "supabase/migrations/*transactional_employee_offboarding.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "tests/transactional-employee-offboarding.*.sql"
+      - ".github/workflows/transactional-employee-offboarding-db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check archive Edge Function TypeScript syntax
+        run: node --experimental-strip-types --check supabase/functions/akbms-archive-employee/index.ts
+      - name: Create minimal Supabase-compatible employee schema
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/transactional-employee-offboarding.setup.sql
+      - name: Apply shared active-profile authorization helper
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
+      - name: Apply transactional employee offboarding
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000900_transactional_employee_offboarding.sql
+      - name: Test offboarding atomicity, authorization, audit, and retries
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/transactional-employee-offboarding.test.sql

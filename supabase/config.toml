@@ -1,0 +1,9 @@
+# Edge Function access policy.
+# Registration is public at the gateway because invitees do not have a Supabase session yet.
+# The function validates the one-time invite token for registration and validates the caller JWT for create_invite.
+[functions.akbms-employee-registration]
+verify_jwt = false
+
+# Employee assignment requires an authenticated caller; the function also validates the JWT itself.
+[functions.akbms-update-employee-assignment]
+verify_jwt = true

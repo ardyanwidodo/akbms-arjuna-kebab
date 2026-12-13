@@ -1,0 +1,49 @@
+name: POS idempotency database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*pos_transaction_idempotency.sql"
+      - "tests/pos-transaction-idempotency.*.sql"
+      - "tests/pos-idempotency-concurrency.sh"
+      - ".github/workflows/pos-transaction-idempotency.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*pos_transaction_idempotency.sql"
+      - "tests/pos-transaction-idempotency.*.sql"
+      - ".github/workflows/pos-transaction-idempotency.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated POS request fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/pos-transaction-idempotency.setup.sql
+      - name: Apply POS idempotency migration
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213002400_pos_transaction_idempotency.sql
+      - name: Test retries, payload mismatch, actor scope and least privilege
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/pos-transaction-idempotency.test.sql
+      - name: Test concurrent retry serialization
+        run: bash tests/pos-idempotency-concurrency.sh

@@ -1,0 +1,62 @@
+name: Stock ledger read scope database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*stock_ledger_read_scope.sql"
+      - "tests/stock-ledger-read-scope.*.sql"
+      - "tests/active-admin-security-integration.setup.sql"
+      - "tests/operational-admin-permissions.setup.sql"
+      - ".github/workflows/stock-ledger-read-scope.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*stock_ledger_read_scope.sql"
+      - "tests/stock-ledger-read-scope.*.sql"
+      - "tests/active-admin-security-integration.setup.sql"
+      - "tests/operational-admin-permissions.setup.sql"
+      - ".github/workflows/stock-ledger-read-scope.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create core roles and employee fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-admin-security-integration.setup.sql
+      - name: Create operational tables and RLS fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/operational-admin-permissions.setup.sql
+      - name: Seed cross-branch stock ledger rows
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/stock-ledger-read-scope.setup.sql
+      - name: Apply active-profile role helpers
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
+      - name: Apply operational Admin role permissions
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_operational_admin_permissions.sql
+      - name: Apply service-role assignment guards
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001000_active_service_role_assignment_guards.sql
+      - name: Reconcile active Admin authorization
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001900_reconcile_active_admin_authorization.sql
+      - name: Apply stock ledger read scope
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213002600_stock_ledger_read_scope.sql
+      - name: Verify cashier denial, branch-manager scope, and Admin/Owner reads
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/stock-ledger-read-scope.test.sql

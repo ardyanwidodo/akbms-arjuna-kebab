@@ -1,0 +1,46 @@
+name: Secure manual cash-session opening database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*secure_manual_cash_session_open.sql"
+      - "tests/manual-cash-session-opening.*.sql"
+      - ".github/workflows/manual-cash-session-opening.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*secure_manual_cash_session_open.sql"
+      - "tests/manual-cash-session-opening.*.sql"
+      - ".github/workflows/manual-cash-session-opening.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated cash-session fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/manual-cash-session-opening.setup.sql
+      - name: Apply secure manual opening migration
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213002100_secure_manual_cash_session_open.sql
+      - name: Test server-derived metadata, least privilege, active actor and branch scope
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/manual-cash-session-opening.test.sql
