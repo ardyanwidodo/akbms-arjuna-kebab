@@ -352,7 +352,7 @@ begin
   ) into v_has_protected_role;
 
   if v_has_protected_role and not v_is_owner then
-    raise exception 'Hanya Owner yang dapat mengubah akun Owner, Admin Pusat, atau Admin Operasional.';
+    raise exception 'Hanya Owner yang dapat mengubah akun Owner, Manager, Admin Pusat, atau Admin Operasional.';
   end if;
 
   if not v_has_membership and not v_is_owner then
