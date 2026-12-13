@@ -79,14 +79,16 @@ insert into public.profiles(id) values
  ('00000000-0000-0000-0000-000000000003'),
  ('00000000-0000-0000-0000-000000000004'),
  ('00000000-0000-0000-0000-000000000005'),
- ('00000000-0000-0000-0000-000000000006');
+ ('00000000-0000-0000-0000-000000000006'),
+ ('00000000-0000-0000-0000-000000000007',false);
 insert into public.branch_memberships(user_id,branch_id,role) values
  ('00000000-0000-0000-0000-000000000001',null,'owner'),
  ('00000000-0000-0000-0000-000000000002',null,'central_admin'),
  ('00000000-0000-0000-0000-000000000003',null,'branch_manager'),
  ('00000000-0000-0000-0000-000000000004','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','branch_manager'),
  ('00000000-0000-0000-0000-000000000005','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','employee'),
- ('00000000-0000-0000-0000-000000000006',null,'admin');
+ ('00000000-0000-0000-0000-000000000006',null,'admin'),
+ ('00000000-0000-0000-0000-000000000007','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','employee');
 insert into public.daily_sales(id,branch_id,sales_date) values
  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',current_date),
  ('cccccccc-cccc-cccc-cccc-cccccccccccc','dddddddd-dddd-dddd-dddd-dddddddddddd',current_date);
