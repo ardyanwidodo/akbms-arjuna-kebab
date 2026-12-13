@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pendaftaran Karyawan AKBMS</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>
+body{font:15px system-ui;background:#f3f6f3;color:#1b2a20;margin:0;padding:18px}.card{max-width:540px;margin:20px auto;background:white;border-radius:16px;padding:22px}label{display:block;margin:13px 0 5px;font-weight:700}input,button{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccd8ce;border-radius:9px;font:inherit}button{margin-top:18px;background:#176b43;color:white;border:0;font-weight:800}.msg{padding:12px;background:#edf8f0;border-radius:9px;margin:12px 0}.bad{background:#fff0ed;color:#9b2c19}.hidden{display:none}
+</style></head><body><main class="card"><b>ARJUNA KEBAB • AKBMS</b><h1>Pendaftaran Karyawan</h1><p>Gunakan tautan undangan yang dikirim Owner/Admin Pusat. Tidak ada verifikasi email. Akun menunggu pemeriksaan dan penetapan outlet oleh Owner.</p><div id="msg" class="msg">Memeriksa undangan…</div>
+<form id="f" class="hidden">
+<label>Nama lengkap sesuai KTP</label><input id="nm" maxlength="120" required>
+<label>Nomor telepon / WhatsApp</label><input id="ph" type="tel" maxlength="30" required>
+<label>Email</label><input id="em" type="email" maxlength="254" required>
+<label>Password (8–128 karakter)</label><input id="pw" type="password" minlength="8" maxlength="128" required>
+<label>Ulangi password</label><input id="cf" type="password" minlength="8" maxlength="128" required>
+<label>Foto KTP (JPG/PNG/WEBP/PDF, maksimal 5 MB)</label><input id="kt" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+<button id="go">Kirim Pendaftaran</button></form><div id="done" class="hidden"><b>Pendaftaran berhasil.</b><p>Data menunggu pemeriksaan Owner dan penetapan peran/outlet. Anda belum dapat mengakses modul operasional.</p><a href="AKBMS_Login.html">Kembali ke login</a></div></main>
+<script>
+(()=>{'use strict';const $=x=>document.getElementById(x),token=(new URLSearchParams(location.search).get('token')||'').toLowerCase(),url='https://iaohvzmjlxdwtclqupkf.supabase.co',key='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';let sb;
+function say(t,bad){$('msg').textContent=t;$('msg').className='msg'+(bad?' bad':'')}
+async function start(){if(!/^[a-f0-9]{64}$/.test(token)){say('Tautan undangan tidak valid. Minta tautan baru kepada Owner.',true);return}sb=window.supabase.createClient(url,key,{auth:{storageKey:'akbms_invited_registration',persistSession:true,detectSessionInUrl:false}});$('f').classList.remove('hidden');say('Undangan terdeteksi. Silakan isi formulir.')}
+$('f').addEventListener('submit',async ev=>{ev.preventDefault();const name=$('nm').value.trim(),phone=$('ph').value.trim(),email=$('em').value.trim().toLowerCase(),password=$('pw').value,file=$('kt').files[0];if(password!==$('cf').value)return say('Password tidak sama.',true);if(password.length<8||password.length>128)return say('Password harus 8–128 karakter.',true);if(!file||file.size>5242880||!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type))return say('Pilih KTP JPG/PNG/WEBP/PDF maksimal 5 MB.',true);
+const btn=$('go');btn.disabled=true;btn.textContent='Memproses…';try{
+const {data:created,error:ce}=await sb.functions.invoke('akbms-employee-registration',{body:{action:'register',token,email,password,full_name:name,phone}});if(ce)throw ce;if(created?.error)throw Error(created.error);
+const {data:auth,error:ae}=await sb.auth.signInWithPassword({email,password});if(ae)throw ae;
+const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');const path=auth.user.id+'/'+crypto.randomUUID()+'.'+ext;
+const {error:ue}=await sb.storage.from('employee-ktp').upload(path,file,{contentType:file.type,upsert:false});if(ue)throw ue;
+const {data:complete,error:fe}=await sb.rpc('akbms_complete_employee_invited_onboarding',{p_full_name:name,p_phone:phone,p_ktp_path:path,p_token:token});if(fe)throw fe;if(complete?.success!==true)throw Error('Pendaftaran belum dapat diselesaikan.');
+$('f').classList.add('hidden');$('done').classList.remove('hidden');say('Pendaftaran berhasil. Email tidak perlu diverifikasi.');history.replaceState({},document.title,location.pathname);
+}catch(err){say('Pendaftaran belum selesai: '+(err.message||String(err))+'. Bila akun sudah dibuat, gunakan email dan password yang sama saat mencoba kembali.',true)}finally{btn.disabled=false;btn.textContent='Kirim Pendaftaran'}});
+start().catch(e=>say(e.message||String(e),true));
+})();
+</script></body></html>

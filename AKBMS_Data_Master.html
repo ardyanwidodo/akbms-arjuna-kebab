@@ -25,7 +25,7 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 <div id="staffListPage">
  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2>Daftar Staf</h2><p class="muted">Pilih staf untuk melihat rincian akun, peran, dan outlet penempatan.</p></div><button type="button" id="addStaffBtn">＋ Tambah Staf Baru</button></div>
  <input id="staffSearch" type="search" placeholder="Cari nama staf / telepon..." aria-label="Cari nama staf atau telepon" style="margin-top:12px">
- <div class="actions"><button type="button" class="secondary" id="activeStaffBtn">Staf aktif</button><button type="button" class="secondary" id="resignedStaffBtn">Arsip resign</button></div>
+ <div class="actions"><button type="button" class="secondary" id="activeStaffBtn">Staf aktif</button><button type="button" class="secondary hidden" id="pendingStaffBtn">Menunggu penugasan</button><button type="button" class="secondary" id="resignedStaffBtn">Arsip resign</button></div>
  <div id="staffList" class="list"></div>
 </div>
 <div id="staffAddPage" class="hidden">
@@ -56,6 +56,7 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
   <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Kasir / Karyawan</option><option value="branch_manager">Manager</option><option value="central_admin">Admin Pusat</option></select></div>
   <div class="field" style="margin-top:12px"><label>Outlet penempatan</label><select id="detailBranch"><option value="">Pilih outlet</option></select></div>
   <div class="actions"><button type="button" id="saveStaffAssignment">Simpan Penugasan</button></div>
+  <p id="assignmentNotice" class="muted" aria-live="polite"></p>
  </div>
  <div class="actions"><button type="button" class="secondary" id="editStaffDetail">Edit Data Staf</button></div>
 </div>
@@ -118,12 +119,12 @@ function showStaffPage(page){$('staffListPage').classList.toggle('hidden',page!=
 function renderEmployees(rows){
  employeeRows=rows||[];const box=$('staffList');box.innerHTML='';
  const query=($('staffSearch').value||'').trim().toLowerCase();
- const filtered=employeeRows.filter(r=>(employeeView==='resigned'?r.employment_status==='resigned':r.employment_status!=='resigned')&&(!query||[r.full_name,r.phone,r.email].some(v=>String(v||'').toLowerCase().includes(query))));
- $('activeStaffBtn').classList.toggle('active',employeeView==='active');$('resignedStaffBtn').classList.toggle('active',employeeView==='resigned');
- if(!filtered.length){box.innerHTML='<div class="muted">'+(employeeView==='resigned'?'Belum ada staf resign.':'Tidak ada staf yang cocok dengan pencarian.')+'</div>';return;}
+ const filtered=employeeRows.filter(r=>(employeeView==='resigned'?r.employment_status==='resigned':employeeView==='pending'?r.employment_status==='active'&&!!r.auth_user_id&&!r._hasMembership:r.employment_status!=='resigned')&&(!query||[r.full_name,r.phone,r.email].some(v=>String(v||'').toLowerCase().includes(query))));
+ $('activeStaffBtn').classList.toggle('active',employeeView==='active');$('pendingStaffBtn').classList.toggle('active',employeeView==='pending');$('resignedStaffBtn').classList.toggle('active',employeeView==='resigned');
+ if(!filtered.length){box.innerHTML='<div class="muted">'+(employeeView==='resigned'?'Belum ada staf resign.':employeeView==='pending'?'Tidak ada pendaftaran yang menunggu penugasan.':'Tidak ada staf yang cocok dengan pencarian.')+'</div>';return;}
  filtered.forEach(r=>{
   const d=document.createElement('button');d.type='button';d.className='item';d.style.cssText='width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);display:flex;align-items:center';
-  const status=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
+  const status=r.employment_status==='resigned'?'Resign':r.employment_status!=='active'?'Tidak aktif':(r.auth_user_id&&!r._hasMembership?'Menunggu penugasan':'Aktif');
   d.innerHTML='<span style="display:flex;align-items:center;gap:11px"><span style="width:34px;height:34px;border-radius:50%;background:#e8f2eb;color:#176b43;display:grid;place-items:center;font-weight:800">'+esc((r.full_name||'S').slice(0,1).toUpperCase())+'</span><span><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.position_name||'Staf')+'</small></span></span><span style="display:flex;align-items:center;gap:8px"><small style="color:'+(r.employment_status==='active'?'#176b43':'#68766e')+'">'+status+'</small><span>›</span></span>';
   d.addEventListener('click',()=>openStaffDetail(r));box.appendChild(d);
  });
@@ -131,11 +132,16 @@ function renderEmployees(rows){
 async function openStaffDetail(r){
  selectedEmployee=r;showStaffPage('detail');
  $('detailAvatar').textContent=(r.full_name||'S').slice(0,1).toUpperCase();$('detailName').textContent=r.full_name||'Staf';
- $('detailStatus').textContent=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
+ $('detailStatus').textContent=r.employment_status==='resigned'?'Resign':r.employment_status!=='active'?'Tidak aktif':(r.auth_user_id&&!r._hasMembership?'Menunggu penugasan Owner':'Aktif');
  $('detailPhone').textContent=r.phone||'—';$('detailEmail').textContent=r.email||'—';
  $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
  fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Pilih outlet</option>');$('detailBranch').options[0].textContent='Pilih outlet';
  $('detailRole').value='employee';
+ const awaitingOwner=!!r.auth_user_id&&!r._hasMembership;
+ $('saveStaffAssignment').disabled=awaitingOwner&&!isOwner;
+ $('detailRole').disabled=awaitingOwner&&!isOwner;
+ $('detailBranch').disabled=awaitingOwner&&!isOwner;
+ $('assignmentNotice').textContent=awaitingOwner&&!isOwner?'Pendaftaran baru menunggu persetujuan Owner. Manager tidak dapat menetapkan penugasan pertama.':awaitingOwner?'Akun baru menunggu persetujuan Anda. Tetapkan peran dan outlet untuk mengaktifkan akses.':'Perubahan penugasan mengikuti kewenangan peran dan outlet.';
  const centralRoleOption=$('detailRole').querySelector('option[value="central_admin"]');
  if(centralRoleOption)centralRoleOption.disabled=!r.auth_user_id;
  if(r.auth_user_id){
@@ -202,7 +208,18 @@ async function load(){
  if(b.error)show('Gagal memuat daftar outlet: '+b.error.message,true);
  else {branchRows=b.data||[];const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif'));}
  if(e.error)show('Gagal memuat daftar karyawan: '+e.error.message,true);
- else renderEmployees(e.data);
+ else {
+  const rows=e.data||[];
+  const linkedIds=[...new Set(rows.map(r=>r.auth_user_id).filter(Boolean))];
+  let linkedUsers=new Set();
+  if(linkedIds.length){
+   const {data:members,error:membershipError}=await sb.from('branch_memberships').select('user_id').in('user_id',linkedIds);
+   if(membershipError)show('Gagal memeriksa penugasan akun: '+membershipError.message,true);
+   else linkedUsers=new Set((members||[]).map(m=>m.user_id));
+  }
+  rows.forEach(r=>{r._hasMembership=!!r.auth_user_id&&linkedUsers.has(r.auth_user_id);});
+  renderEmployees(rows);
+ }
  if(p.error)show('Gagal memuat daftar produk: '+p.error.message,true);
  else render('productList',p.data,x=>x.product_name,x=>x.sku+' • '+x.unit+' • Rp'+Number(x.sale_price||0).toLocaleString('id-ID'));
 }
@@ -215,7 +232,7 @@ async function init(){
  const {data:roles,error:re}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',uid);
  if(re)throw re;isOwner=(roles||[]).some(x=>x.role==='owner'&&!x.branch_id);isManager=(roles||[]).some(x=>x.role==='branch_manager');isGlobalManager=(roles||[]).some(x=>x.role==='branch_manager'&&!x.branch_id);
  if(!isOwner&&!isManager){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Halaman ini hanya untuk Owner dan Manager. Admin hanya dapat melihat data melalui Monitoring Operasional.';return;}
- if(!isOwner){document.querySelector('.tab[data-tab="settings"]')?.classList.add('hidden');}if(!isOwner&&!isGlobalManager){document.querySelector('.tab[data-tab="product"]')?.classList.add('hidden');document.querySelector('.tab[data-tab="branch"]')?.classList.add('hidden');}
+ if(isOwner){$('pendingStaffBtn').classList.remove('hidden');}if(!isOwner){document.querySelector('.tab[data-tab="settings"]')?.classList.add('hidden');}if(!isOwner&&!isGlobalManager){document.querySelector('.tab[data-tab="product"]')?.classList.add('hidden');document.querySelector('.tab[data-tab="branch"]')?.classList.add('hidden');}
  $('login').classList.add('hidden');$('app').classList.remove('hidden');const tab=location.hash.slice(1);if(tab)activateTab(tab);await load();await loadSettings();
  }catch(e){$('login').classList.remove('hidden');$('login').querySelector('p').textContent='Tidak dapat memverifikasi akses: '+e.message;}
 }
@@ -223,6 +240,7 @@ function activateTab(id){if(!['staff','branch','product','settings'].includes(id
 $('detailRole').addEventListener('change',()=>{$('detailBranch').options[0].textContent=$('detailRole').value==='central_admin'?'Semua outlet (Admin global)':$('detailRole').value==='branch_manager'?'Semua outlet (Manager global)':'Pilih outlet';});
 document.querySelectorAll('.tab').forEach(btn=>btn.addEventListener('click',()=>{activateTab(btn.dataset.tab);history.replaceState(null,'','#'+btn.dataset.tab);}));
 $('activeStaffBtn').addEventListener('click',()=>{employeeView='active';load();});
+$('pendingStaffBtn').addEventListener('click',()=>{employeeView='pending';load();});
 $('resignedStaffBtn').addEventListener('click',()=>{employeeView='resigned';load();});
 $('settingsForm').addEventListener('submit',saveSettings);
 bindForm('staffForm','employee_records',f=>({full_name:val(f,'full_name'),phone:val(f,'phone')||null,email:val(f,'email')||null,position_name:val(f,'position_name')||null,branch_id:val(f,'branch_id')||null,employment_status:val(f,'employment_status'),notes:val(f,'notes')||null,created_by:uid}),'Data karyawan berhasil disimpan. Akun login belum dibuat.');
