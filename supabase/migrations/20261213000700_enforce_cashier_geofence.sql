@@ -1,0 +1,134 @@
+-- Cashier attendance must fail closed unless an active 100m geofence is configured.
+-- Coordinates and distance are validated again inside the SECURITY DEFINER RPC.
+-- Managers/Admin Pusat retain the existing branch attendance permission behavior.
+
+create or replace function public.akbms_record_attendance(
+  p_branch_id uuid,
+  p_attendance_type text,
+  p_photo_path text,
+  p_latitude double precision,
+  p_longitude double precision,
+  p_accuracy double precision default null,
+  p_notes text default null,
+  p_schedule_id uuid default null
+) returns uuid
+language plpgsql
+security definer
+set search_path = public, auth, storage
+as $function$
+declare
+  v_uid uuid := auth.uid();
+  v_branch public.branches%rowtype;
+  v_distance double precision;
+  v_id uuid;
+  v_today date;
+  v_is_cashier boolean;
+  v_allowed boolean;
+begin
+  if v_uid is null then
+    raise exception 'Login diperlukan.';
+  end if;
+
+  v_today := (now() at time zone 'Asia/Jakarta')::date;
+
+  if p_attendance_type <> 'check_in' then
+    raise exception 'AKBMS hanya menggunakan satu kali absensi masuk per hari. Absensi pulang tidak diperlukan.';
+  end if;
+
+  if p_latitude is null or p_longitude is null
+     or p_latitude not between -90 and 90
+     or p_longitude not between -180 and 180 then
+    raise exception 'Koordinat GPS tidak valid.';
+  end if;
+
+  select * into v_branch
+  from public.branches
+  where id = p_branch_id and is_active = true;
+
+  if not found then
+    raise exception 'Outlet tidak ditemukan atau tidak aktif.';
+  end if;
+
+  select
+    coalesce(bool_or(bm.role = 'employee' and bm.branch_id = p_branch_id), false),
+    coalesce(bool_or(
+      (bm.role = 'employee' and bm.branch_id = p_branch_id)
+      or (bm.role = 'branch_manager' and (bm.branch_id = p_branch_id or bm.branch_id is null))
+      or (bm.role = 'central_admin' and bm.branch_id is null)
+    ), false)
+  into v_is_cashier, v_allowed
+  from public.branch_memberships bm
+  where bm.user_id = v_uid;
+
+  if not v_allowed then
+    raise exception 'Akun tidak memiliki kewenangan absensi pada outlet ini.';
+  end if;
+
+  if p_photo_path is null or split_part(p_photo_path, '/', 1) <> v_uid::text then
+    raise exception 'Foto absensi wajib berasal dari folder akun sendiri.';
+  end if;
+
+  if not exists (
+    select 1 from storage.objects
+    where bucket_id = 'attendance-photos'
+      and name = p_photo_path
+      and owner_id = v_uid::text
+  ) then
+    raise exception 'Foto absensi tidak ditemukan.';
+  end if;
+
+  if v_is_cashier then
+    if not v_branch.geofence_enabled
+       or v_branch.latitude is null
+       or v_branch.longitude is null then
+      raise exception 'Absensi Kasir belum dapat dilakukan: Owner harus mengaktifkan geofence dan melengkapi koordinat outlet terlebih dahulu.';
+    end if;
+
+    v_distance := 2 * 6371000 * asin(sqrt(least(1,
+      power(sin(radians(p_latitude - v_branch.latitude) / 2), 2)
+      + cos(radians(v_branch.latitude))
+      * cos(radians(p_latitude))
+      * power(sin(radians(p_longitude - v_branch.longitude) / 2), 2)
+    )));
+
+    if v_distance > coalesce(v_branch.geofence_radius_m, 100) then
+      raise exception 'Absensi Kasir ditolak. Jarak dari outlet sekitar % meter, melebihi radius % meter.',
+        round(v_distance), coalesce(v_branch.geofence_radius_m, 100);
+    end if;
+  end if;
+
+  if p_schedule_id is not null and not exists (
+    select 1 from public.employee_schedules s
+    where s.id = p_schedule_id
+      and s.employee_user_id = v_uid
+      and s.branch_id = p_branch_id
+      and s.work_date = v_today
+  ) then
+    raise exception 'Jadwal absensi tidak sesuai dengan akun, outlet, atau tanggal hari ini.';
+  end if;
+
+  if exists (
+    select 1 from public.attendance_records a
+    where a.employee_user_id = v_uid
+      and a.attendance_type = 'check_in'
+      and (a.recorded_at at time zone 'Asia/Jakarta')::date = v_today
+  ) then
+    raise exception 'Absensi masuk hari ini sudah tercatat. Satu kali absensi masuk per hari.';
+  end if;
+
+  insert into public.attendance_records(
+    branch_id, employee_user_id, schedule_id, attendance_type,
+    photo_path, latitude, longitude, location_accuracy_m, notes
+  )
+  values (
+    p_branch_id, v_uid, p_schedule_id, 'check_in',
+    p_photo_path, p_latitude, p_longitude, p_accuracy, nullif(trim(p_notes), '')
+  )
+  returning id into v_id;
+
+  return v_id;
+exception
+  when unique_violation then
+    raise exception 'Absensi masuk hari ini sudah tercatat. Satu kali absensi masuk per hari.';
+end;
+$function$;
