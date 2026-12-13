@@ -90,3 +90,4 @@ grant usage on schema public,auth to anon,authenticated,service_role;
 grant execute on function auth.uid() to authenticated;
 grant execute on function public.can_operate_pos_branch(uuid) to authenticated;
 grant execute on function public.akbms_create_pos_transaction(uuid,date,text,jsonb,text) to authenticated;
+grant select on public.pos_transactions to authenticated;
