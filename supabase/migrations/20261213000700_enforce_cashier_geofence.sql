@@ -83,6 +83,9 @@ begin
        or v_branch.longitude is null then
       raise exception 'Absensi Kasir belum dapat dilakukan: Owner harus mengaktifkan geofence dan melengkapi koordinat outlet terlebih dahulu.';
     end if;
+    if coalesce(v_branch.geofence_radius_m,100) <> 100 then
+      raise exception 'Konfigurasi radius absensi Kasir harus tepat 100 meter. Minta Owner memperbaiki pengaturan outlet.';
+    end if;
 
     v_distance := 2 * 6371000 * asin(sqrt(least(1,
       power(sin(radians(p_latitude - v_branch.latitude) / 2), 2)
