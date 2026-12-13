@@ -33,7 +33,7 @@ jobs:
           --health-cmd "pg_isready -U postgres -d akbms_test"
           --health-interval 5s
           --health-timeout 5s
-          --retries 10
+          --health-retries 10
     env:
       PGPASSWORD: postgres
     steps:
