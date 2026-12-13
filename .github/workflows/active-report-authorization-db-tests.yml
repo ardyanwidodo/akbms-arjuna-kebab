@@ -43,7 +43,7 @@ jobs:
       - name: Create minimal reporting schema and fixtures
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-report-authorization.setup.sql
       - name: Apply shared active-profile authorization helper
-        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
       - name: Apply reporting active-profile guards
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000700_active_reporting_authorization.sql
       - name: Test reporting authorization
