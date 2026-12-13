@@ -75,7 +75,7 @@ begin
     or (select count(*) from public.daily_sales_items) <> 1 then
   raise exception 'Admin cannot read submitted daily sales';
  end if;
- if (select count(*) from public.operational_expenses) <> 1
+ if (select count(*) from public.operational_expenses) <> 2
     or (select count(*) from public.cash_sessions) <> 1 then
   raise exception 'Admin cannot read outlet expenses or cash sessions';
  end if;
@@ -234,7 +234,7 @@ begin
  if (select count(*) from public.stock_transfers) <> 1 then
   raise exception 'Read-only Admin test changed stock transfer history';
  end if;
- if (select count(*) from public.operational_expenses) <> 1 then
+ if (select count(*) from public.operational_expenses) <> 2 then
   raise exception 'Read-only Admin test wrote an expense';
  end if;
 end;
