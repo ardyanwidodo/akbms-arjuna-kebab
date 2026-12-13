@@ -348,7 +348,7 @@ begin
   select exists (
     select 1 from public.branch_memberships
     where user_id = v_employee.auth_user_id
-      and role in ('owner','central_admin','admin')
+      and role in ('owner','central_admin','admin','branch_manager')
   ) into v_has_protected_role;
 
   if v_has_protected_role and not v_is_owner then
