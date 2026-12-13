@@ -328,7 +328,6 @@ begin
   where not exists (
     select 1 from public.central_employee_pay_settings ps
     where ps.employee_user_id = attended.employee_user_id
-      and ps.is_active = true
       and ps.effective_from <= attended.work_date
   );
   if v_missing > 0 then
@@ -392,7 +391,6 @@ begin
       select ps.daily_wage
       from public.central_employee_pay_settings ps
       where ps.employee_user_id = d.employee_user_id
-        and ps.is_active = true
         and ps.effective_from <= d.work_date
       order by ps.effective_from desc
       limit 1
@@ -411,7 +409,6 @@ begin
       and exists (
         select 1 from public.central_employee_pay_settings ps
         where ps.employee_user_id = a.employee_user_id
-          and ps.is_active = true
           and ps.effective_from <= (a.recorded_at at time zone 'Asia/Jakarta')::date
       )
     group by a.employee_user_id,
@@ -436,7 +433,6 @@ begin
       select ps.weekly_attendance_incentive
       from public.central_employee_pay_settings ps
       where ps.employee_user_id = w.employee_user_id
-        and ps.is_active = true
         and ps.effective_from <= w.week_start + 6
       order by ps.effective_from desc
       limit 1
@@ -465,7 +461,6 @@ begin
       and exists (
         select 1 from public.central_employee_pay_settings ps
         where ps.employee_user_id = t.created_by
-          and ps.is_active = true
           and ps.effective_from <= t.transaction_date
       )
     group by t.created_by, t.transaction_date
