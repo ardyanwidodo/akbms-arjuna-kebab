@@ -88,3 +88,4 @@ values ('employee@example.test','00000000-0000-0000-0000-000000000002','00000000
 
 grant usage on schema public,auth to anon,authenticated;
 grant execute on function auth.uid() to authenticated;
+grant select on public.employee_records,public.profiles,public.branch_memberships,public.employee_invitations to authenticated;
