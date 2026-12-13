@@ -940,3 +940,23 @@ The safe implementation order is:
 5. Run disposable PostgreSQL tests and a full Supabase staging suite with old JWTs, every role, multiple branches, invitation onboarding, and concurrent assignment/offboarding before any production migration.
 
 **Verification boundary:** This pass only read production function definitions and the draft PR #3 migration. It did not execute DDL, change grants or policies, edit production rows, revoke sessions, or deploy code.
+
+
+## Fifteenth-pass follow-up: draft assignment safeguard implemented and tested
+
+The earlier fourteenth-pass finding about ordinary assignment has now been addressed in the **draft PR #3** migration, not in production:
+
+- public.akbms_assign_employee(uuid,text,text,uuid,text) now requires the caller to have an existing active profile before proceeding.
+- It serializes assignment attempts by target Auth UID using a transaction-scoped advisory lock.
+- It checks that the target Auth account has a confirmed email, retains the existing role/branch and duplicate-assignment restrictions, and locks any existing target profile row.
+- A pre-existing inactive target profile is rejected. An existing active orphan profile may be updated without changing its active flag. A genuinely new Auth user without a profile may receive a new active profile.
+- The ordinary assignment path no longer upserts an existing inactive profile to active. A separate Owner-only reactivation workflow remains required.
+
+Additional regression coverage now verifies that a stale branch-manager membership does not let an inactive actor assign another account. The test creates an inactive profile with a lingering branch-manager membership, authenticates as that account, and confirms the RPC rejects it before assignment.
+
+**Latest draft validation:**
+- PR #3 head: a83fccc1bfdeb6436281334424a22c71bbc2a40d.
+- PostgreSQL 16 disposable integration run: https://github.com/ardyanwidodo/akbms-arjuna-kebab/actions/runs/49057410560 — **passed**, including the inactive-target and inactive-actor assignment cases.
+- Static validation had passed on the immediately preceding migration/test-fixture head; the latest commit only adds SQL regression coverage. Full Supabase staging and browser/Android end-to-end validation remain pending.
+
+**Production status is unchanged:** the live production assignment function still contains the earlier reactivation behavior until a reviewed migration is explicitly merged and deployed. No production DDL, grants, data, Auth accounts, sessions, or Edge Functions were changed in this follow-up.
