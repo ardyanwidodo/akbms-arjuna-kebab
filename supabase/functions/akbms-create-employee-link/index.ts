@@ -25,7 +25,7 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
-  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!bearer) return json({ error: "Login Owner/Admin Pusat diperlukan." }, 401);
 
   const url = Deno.env.get("SUPABASE_URL")!;
@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
   const email = String(body?.email || "").trim().toLowerCase();
   const phone = String(body?.phone || "").trim();
   const invitedName = String(body?.name || "").trim();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return json({ error: "Email tidak valid." }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Email tidak valid." }, 400);
   if (phone.length < 8 || phone.length > 30) return json({ error: "Nomor WhatsApp tidak valid." }, 400);
   if (invitedName.length < 2 || invitedName.length > 120) return json({ error: "Nama calon karyawan tidak valid." }, 400);
 
