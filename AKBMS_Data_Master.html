@@ -137,8 +137,19 @@ async function openStaffDetail(r){
  $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
  fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Pilih outlet</option>');$('detailBranch').options[0].textContent='Pilih outlet';
  $('detailRole').value='employee';
+ let allMemberships=[];
+ let currentMembership=null;
+ if(r.auth_user_id){
+  const {data:membershipRows}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',r.auth_user_id);
+  allMemberships=membershipRows||[];
+  currentMembership=allMemberships.find(x=>(x.role==='central_admin'||x.role==='admin')&&!x.branch_id)||allMemberships.find(x=>x.branch_id===r.branch_id);
+  if(currentMembership?.role==='branch_manager')$('detailRole').value='branch_manager';
+  if(currentMembership?.role==='central_admin')$('detailRole').value='central_admin';
+  if(currentMembership?.role==='admin')$('detailRole').value='admin';
+  $('detailBranch').options[0].textContent=['central_admin','admin'].includes($('detailRole').value)?'Semua outlet (akses global)':$('detailRole').value==='branch_manager'&&!r.branch_id?'Semua outlet (Manager global)':'Pilih outlet';
+ }
  const awaitingOwner=!!r.auth_user_id&&!r._hasMembership;
- const protectedGlobalAccount=(allMemberships||[]).some(x=>['owner','central_admin','admin'].includes(x.role)&&!x.branch_id);
+ const protectedGlobalAccount=allMemberships.some(x=>['owner','central_admin','admin'].includes(x.role)&&!x.branch_id);
  const assignmentLocked=!isOwner&&(awaitingOwner||protectedGlobalAccount);
  $('saveStaffAssignment').disabled=assignmentLocked;
  $('detailRole').disabled=assignmentLocked;
@@ -148,11 +159,7 @@ async function openStaffDetail(r){
  if(centralRoleOption)centralRoleOption.disabled=!r.auth_user_id;
  const operationalAdminOption=$('detailRole').querySelector('option[value="admin"]');
  if(operationalAdminOption)operationalAdminOption.disabled=!isOwner||!r.auth_user_id;
- if(r.auth_user_id){
-  const {data:allMemberships}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',r.auth_user_id);
-  const m=(allMemberships||[]).find(x=>(x.role==='central_admin'||x.role==='admin')&&!x.branch_id)||(allMemberships||[]).find(x=>x.branch_id===r.branch_id);
-  if(m?.role==='branch_manager')$('detailRole').value='branch_manager';if(m?.role==='central_admin')$('detailRole').value='central_admin';if(m?.role==='admin')$('detailRole').value='admin';$('detailBranch').options[0].textContent=['central_admin','admin'].includes($('detailRole').value)?'Semua outlet (akses global)':$('detailRole').value==='branch_manager'&&!r.branch_id?'Semua outlet (Manager global)':'Pilih outlet';
- }
+
  const actions=$('accountActions');actions.innerHTML='';const ktpBox=$('ktpActions');ktpBox.innerHTML='';if(isOperationalAdmin){$('saveStaffAssignment').closest('.panel').classList.add('hidden');$('editStaffDetail').closest('.actions').classList.add('hidden');actions.classList.add('hidden');ktpBox.classList.add('hidden');}else{$('saveStaffAssignment').closest('.panel').classList.remove('hidden');$('editStaffDetail').closest('.actions').classList.remove('hidden');actions.classList.remove('hidden');ktpBox.classList.remove('hidden');}if(isOwner){const {data:doc}=await sb.from('employee_private_documents').select('storage_path').eq('employee_id',r.id).eq('document_type','ktp').maybeSingle();if(doc?.storage_path){const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='Lihat KTP (akses Owner)';view.addEventListener('click',async()=>{const {data,error}=await sb.storage.from('employee-ktp').createSignedUrl(doc.storage_path,60);if(error){show('Tidak dapat membuka KTP: '+error.message,true);return;}window.open(data.signedUrl,'_blank','noopener');});ktpBox.appendChild(view);}else ktpBox.textContent='Dokumen KTP belum tersedia.';}
  if(!r.auth_user_id&&r.employment_status==='active'){
   const pick=document.createElement('button');pick.type='button';pick.className='secondary';pick.textContent='Pilih Akun AKBMS Aktif';
