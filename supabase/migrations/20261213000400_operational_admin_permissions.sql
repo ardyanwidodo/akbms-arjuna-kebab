@@ -430,6 +430,19 @@ create policy operational_admin_cash_sessions_read
   on public.cash_sessions for select to authenticated
   using (public.is_operational_admin());
 
+-- Admin may view attendance photos for the attendance records they can read.
+-- KTP files remain Owner-only through the separate employee_ktp_owner_read policy.
+create policy operational_admin_attendance_photo_read
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'attendance-photos'
+    and public.is_operational_admin()
+    and exists (
+      select 1 from public.attendance_records ar
+      where ar.photo_path = objects.name
+    )
+  );
+
 -- Deliberately no Admin write policies for employees, schedules, attendance,
 -- payroll, outlet data, expenses, cash sessions, stock dispatch/returns,
 -- inventory adjustments, or settings. The warehouse RPC is the only exception
