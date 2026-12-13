@@ -29,6 +29,12 @@ begin
     raise exception 'Login diperlukan.';
   end if;
 
+  -- Preserve the active-account guard from migration 006. This later
+  -- replacement RPC must not reopen attendance for disabled/former users.
+  if not private.akbms_actor_is_active() then
+    raise exception 'Akun tidak aktif atau status kepegawaian tidak berlaku. Hubungi Owner.';
+  end if;
+
   v_today := (now() at time zone 'Asia/Jakarta')::date;
 
   if p_attendance_type <> 'check_in' then
