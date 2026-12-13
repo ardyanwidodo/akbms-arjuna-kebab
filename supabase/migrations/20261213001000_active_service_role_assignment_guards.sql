@@ -71,7 +71,7 @@ begin
   if not private.akbms_profile_is_active(p_actor_user_id) then
     raise exception 'Akun pemohon tidak aktif atau status kepegawaiannya tidak berlaku.';
   end if;
-  if p_role not in ('employee', 'branch_manager', 'central_admin') then
+  if p_role is null or p_role not in ('employee', 'branch_manager', 'central_admin') then
     raise exception 'Peran tidak valid.';
   end if;
   if p_role = 'employee' and p_branch_id is null then
@@ -199,7 +199,7 @@ begin
   ) then
     raise exception 'Hanya Owner yang dapat menghubungkan akun karyawan.';
   end if;
-  if p_role not in ('employee', 'branch_manager') then
+  if p_role is null or p_role not in ('employee', 'branch_manager') then
     raise exception 'Peran pengaitan akun tidak valid. Admin Pusat ditetapkan melalui alur penugasan Owner.';
   end if;
   if not exists (
