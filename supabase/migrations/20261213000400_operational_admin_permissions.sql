@@ -158,7 +158,7 @@ create or replace function public.akbms_get_branch_direct_use_stock(p_branch_id 
 returns table(product_id uuid, quantity_available numeric)
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $function$
 begin
   if auth.uid() is null then
@@ -203,7 +203,7 @@ returns table (
 )
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $function$
 declare
   v_session public.cash_sessions%rowtype;
