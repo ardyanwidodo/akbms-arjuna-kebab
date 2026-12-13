@@ -18,7 +18,7 @@ begin
   if not private.akbms_actor_is_active() then
     raise exception 'Akun tidak aktif atau tidak memiliki penugasan aktif.';
   end if;
-  if p_decision not in ('approved','rejected') then
+  if p_decision is null or p_decision not in ('approved','rejected') then
     raise exception 'Keputusan harus approved atau rejected.';
   end if;
   if p_decision='rejected' and nullif(trim(p_rejection_reason),'') is null then
