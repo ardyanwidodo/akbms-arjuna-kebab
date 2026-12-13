@@ -1,0 +1,60 @@
+name: Cash reconciliation Admin read database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*cash_reconciliation_admin_read.sql"
+      - "tests/cash-reconciliation-admin-read.test.sql"
+      - "tests/active-admin-security-integration.setup.sql"
+      - "tests/operational-admin-permissions.setup.sql"
+      - ".github/workflows/cash-reconciliation-admin-read.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*cash_reconciliation_admin_read.sql"
+      - "tests/cash-reconciliation-admin-read.test.sql"
+      - "tests/active-admin-security-integration.setup.sql"
+      - "tests/operational-admin-permissions.setup.sql"
+      - ".github/workflows/cash-reconciliation-admin-read.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create core role and employee fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-admin-security-integration.setup.sql
+      - name: Create operational and cash fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/operational-admin-permissions.setup.sql
+      - name: Apply active-profile role helpers
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
+      - name: Apply operational Admin role helper
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_operational_admin_permissions.sql
+      - name: Apply service-role assignment guards
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001000_active_service_role_assignment_guards.sql
+      - name: Reconcile active Admin authorization
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001900_reconcile_active_admin_authorization.sql
+      - name: Apply cash reconciliation read authorization
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213002800_cash_reconciliation_admin_read.sql
+      - name: Verify Admin read-only reconciliation and branch scope
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/cash-reconciliation-admin-read.test.sql
