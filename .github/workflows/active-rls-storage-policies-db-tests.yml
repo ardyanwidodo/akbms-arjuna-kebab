@@ -9,6 +9,7 @@ on:
       - ".github/workflows/active-rls-storage-policies-db-tests.yml"
   push:
     branches:
+      - integration/v2-security-admin-reconcile
       - security/active-rls-storage-policies
     paths:
       - "supabase/migrations/*active_rls_storage_policies.sql"
