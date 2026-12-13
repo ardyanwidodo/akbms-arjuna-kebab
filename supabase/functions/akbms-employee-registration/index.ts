@@ -45,6 +45,16 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await caller.auth.getUser();
     if (authError || !authData.user) return json({ error: "Sesi login tidak valid." }, 401);
 
+    // The legacy global-role helper checks membership only. Also require an
+    // active profile here so a disabled Owner/Admin Pusat cannot issue invites.
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select("is_active")
+      .eq("id", authData.user.id)
+      .maybeSingle();
+    if (profileError) return json({ error: "Status akun gagal diperiksa." }, 500);
+    if (!profile?.is_active) return json({ error: "Akun tidak aktif dan tidak dapat membuat undangan." }, 403);
+
     const { data: allowed, error: roleError } = await admin.rpc("akbms_is_global_admin", {
       check_user_id: authData.user.id,
     });
