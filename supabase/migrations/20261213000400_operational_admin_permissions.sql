@@ -10,7 +10,7 @@ stable
 security definer
 set search_path = public, pg_temp
 as $function$
-  select exists (
+  select auth.uid() is not null and exists (
     select 1
     from public.branch_memberships bm
     where bm.user_id = auth.uid()
@@ -30,7 +30,8 @@ stable
 security definer
 set search_path = public, pg_temp
 as $function$
-  select public.is_global_admin()
+  select auth.uid() is not null and (
+      public.is_global_admin()
       or public.is_global_manager()
       or public.is_operational_admin()
       or public.can_manage_branch(target_branch)
@@ -39,7 +40,8 @@ as $function$
         where bm.user_id = auth.uid()
           and bm.branch_id = target_branch
           and bm.role = 'employee'::public.akbms_role
-      );
+      )
+  );
 $function$;
 
 -- Warehouse visibility is read-only for operational Admin. Only receipt is writable.
