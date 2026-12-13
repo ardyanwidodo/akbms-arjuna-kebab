@@ -99,12 +99,17 @@ Deno.serve(async (req: Request) => {
       if (getError || !existing.user || (existing.user.email || "").toLowerCase() !== email) {
         return json({ error: "Undangan sudah terhubung ke email lain. Hubungi Owner." }, 409);
       }
-      const { error: updateError } = await admin.auth.admin.updateUserById(userId, {
-        password,
-        email_confirm: true,
-        user_metadata: { ...existing.user.user_metadata, full_name: fullName, phone, akbms_registration_invite_id: invite.id },
+
+      // The invite token must never become a password-reset credential.
+      // A retry is allowed only when the candidate proves possession of the
+      // password created during the first registration attempt.
+      const verifier = createClient(url, anon, {
+        auth: { persistSession: false, autoRefreshToken: false },
       });
-      if (updateError) return json({ error: "Akun belum dapat disiapkan. Coba lagi atau hubungi Owner." }, 400);
+      const { error: passwordError } = await verifier.auth.signInWithPassword({ email, password });
+      if (passwordError) {
+        return json({ error: "Pendaftaran sudah dimulai untuk email ini. Gunakan password awal yang sama atau hubungi Owner." }, 401);
+      }
     } else {
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email,
