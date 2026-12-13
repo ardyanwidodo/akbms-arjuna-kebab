@@ -22,7 +22,7 @@ create policy employee_access_audit_owner_read
   for select to authenticated
   using (public.is_owner());
 
-revoke all on table public.employee_access_audit from public, anon, authenticated;
+revoke all on table public.employee_access_audit from public, anon, authenticated, service_role;
 grant select on table public.employee_access_audit to authenticated;
 
 
