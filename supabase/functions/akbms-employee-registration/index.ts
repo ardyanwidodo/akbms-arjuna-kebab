@@ -7,7 +7,7 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store, max-age=0" } });
 
 function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
         email_confirm: true,
         user_metadata: { ...existing.user.user_metadata, full_name: fullName, phone, akbms_registration_invite_id: invite.id },
       });
-      if (updateError) return json({ error: "Akun gagal disiapkan: " + updateError.message }, 400);
+      if (updateError) return json({ error: "Akun belum dapat disiapkan. Coba lagi atau hubungi Owner." }, 400);
     } else {
       const { data: created, error: createError } = await admin.auth.admin.createUser({
         email,
@@ -113,7 +113,8 @@ Deno.serve(async (req: Request) => {
         user_metadata: { full_name: fullName, phone, akbms_registration_invite_id: invite.id },
       });
       if (createError || !created.user) {
-        return json({ error: createError?.message || "Akun gagal dibuat." }, 400);
+        // Do not disclose whether an email already exists in the authentication system.
+        return json({ error: "Akun gagal dibuat. Periksa data pendaftaran atau hubungi Owner." }, 400);
       }
       userId = created.user.id;
       const { data: linked, error: linkError } = await admin
