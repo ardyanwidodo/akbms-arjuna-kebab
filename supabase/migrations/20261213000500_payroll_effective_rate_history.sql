@@ -79,7 +79,6 @@ begin
     select 1 from public.employee_pay_settings ps
     where ps.employee_user_id = attended.employee_user_id
       and ps.branch_id = p_branch_id
-      and ps.is_active = true
       and ps.effective_from <= attended.work_date
   );
   if v_missing > 0 then
@@ -144,7 +143,6 @@ begin
       from public.employee_pay_settings ps
       where ps.employee_user_id = d.employee_user_id
         and ps.branch_id = p_branch_id
-        and ps.is_active = true
         and ps.effective_from <= d.work_date
       order by ps.effective_from desc
       limit 1
@@ -167,7 +165,6 @@ begin
         select 1 from public.employee_pay_settings ps
         where ps.employee_user_id = a.employee_user_id
           and ps.branch_id = p_branch_id
-          and ps.is_active = true
           and ps.effective_from <= (a.recorded_at at time zone 'Asia/Jakarta')::date
       )
     group by a.employee_user_id,
@@ -193,7 +190,6 @@ begin
       from public.employee_pay_settings ps
       where ps.employee_user_id = w.employee_user_id
         and ps.branch_id = p_branch_id
-        and ps.is_active = true
         and ps.effective_from <= w.week_start + 6
       order by ps.effective_from desc
       limit 1
@@ -224,7 +220,6 @@ begin
         select 1 from public.employee_pay_settings ps
         where ps.employee_user_id = t.created_by
           and ps.branch_id = p_branch_id
-          and ps.is_active = true
           and ps.effective_from <= t.transaction_date
       )
     group by t.created_by, t.transaction_date
