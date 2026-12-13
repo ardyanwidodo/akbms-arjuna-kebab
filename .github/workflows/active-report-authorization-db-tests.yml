@@ -1,0 +1,50 @@
+name: Active reporting authorization database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*active_reporting_authorization.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "tests/active-report-authorization.*.sql"
+      - ".github/workflows/active-report-authorization-db-tests.yml"
+  push:
+    branches:
+      - security/active-report-authorization
+    paths:
+      - "supabase/migrations/*active_reporting_authorization.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "tests/active-report-authorization.*.sql"
+      - ".github/workflows/active-report-authorization-db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create minimal reporting schema and fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-report-authorization.setup.sql
+      - name: Apply shared active-profile authorization helper
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+      - name: Apply reporting active-profile guards
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000700_active_reporting_authorization.sql
+      - name: Test reporting authorization
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-report-authorization.test.sql
