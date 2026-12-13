@@ -80,7 +80,7 @@ create table public.pos_transaction_item_addons (
  line_total numeric, created_at timestamptz default now()
 );
 create table public.pos_transaction_ingredient_usage (
- id uuid primary key, transaction_id uuid, product_id uuid, quantity numeric
+ id uuid primary key, transaction_id uuid, branch_id uuid, product_id uuid, quantity numeric
 );
 create table public.branch_product_prices (
  id uuid primary key, branch_id uuid, product_id uuid, price numeric
@@ -202,8 +202,8 @@ insert into public.pos_transaction_items(id,transaction_id,menu_product_id,quant
  ('80000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000002',2,50000,100000);
 insert into public.pos_transaction_item_addons(id,transaction_item_id,addon_product_id,ingredient_product_id,quantity,quantity_unit,unit_price,line_total) values
  ('81000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000002','70000000-0000-0000-0000-000000000001',1,'pcs',0,0);
-insert into public.pos_transaction_ingredient_usage(id,transaction_id,product_id,quantity) values
- ('82000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',0.1);
+insert into public.pos_transaction_ingredient_usage(id,transaction_id,branch_id,product_id,quantity) values
+ ('82000000-0000-0000-0000-000000000001','7f000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',0.1);
 insert into public.branch_product_prices(id,branch_id,product_id,price) values
  ('83000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000002',50000);
 insert into public.daily_sales(id,branch_id,sales_date,status,total_quantity,total_revenue,submitted_by,submitted_at) values
