@@ -30,7 +30,7 @@ const {data:inv,error:ie}=await sb.from('branch_inventory').select('product_id,q
 if(canAdmin&&!warehouseLoaded){
 const {data:wi,error:we}=await sb.from('warehouse_inventory').select('product_id,quantity');if(we)throw we;
 const wm=new Map((wi||[]).map(x=>[x.product_id,Number(x.quantity||0)]));
-const allMovements=[];for(let offset=0;;offset+=500){const {data:page,error:me}=await sb.from('warehouse_movements').select('product_id,movement_type,quantity,branch_id,notes,created_at').order('created_at',{ascending:false}).range(offset,offset+499);if(me)throw me;allMovements.push(...(page||[]));if(!page||page.length<500)break;}
+const allMovements=[];for(let offset=0;;offset+=500){const {data:page,error:me}=await sb.from('warehouse_movements').select('product_id,movement_type,quantity,branch_id,notes,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499);if(me)throw me;allMovements.push(...(page||[]));if(!page||page.length<500)break;}
 const ledger=new Map(),movementLabels={opening:'Stok awal',receipt:'Barang masuk pemasok',adjustment_in:'Penyesuaian tambah',adjustment_out:'Penyesuaian kurang',dispatch_to_branch:'Dikirim ke outlet',return_from_branch:'Kembali dari outlet'};
 const signs={opening:1,receipt:1,adjustment_in:1,adjustment_out:-1,dispatch_to_branch:-1,return_from_branch:1};let unknownMovementTypes=0;
 allMovements.forEach(m=>{const sign=signs[m.movement_type];if(sign==null){unknownMovementTypes++;return;}ledger.set(m.product_id,(ledger.get(m.product_id)||0)+sign*Number(m.quantity||0));});
