@@ -66,11 +66,3 @@ revoke all on function public.akbms_get_cash_reconciliation(uuid)
 grant execute on function public.akbms_get_cash_reconciliation(uuid)
   to authenticated;
 
--- Harden sensitive SECURITY DEFINER routines with an empty search_path.
--- All referenced application objects are schema-qualified in these definitions.
-alter function public.akbms_review_operational_expense(uuid,text,text)
-  set search_path = '';
-alter function public.akbms_adjust_warehouse_stock(uuid,text,numeric,text)
-  set search_path = '';
-alter function public.akbms_finish_cash_session(uuid,numeric,text,text)
-  set search_path = '';
