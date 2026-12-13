@@ -9,6 +9,7 @@ on:
       - ".github/workflows/transactional-employee-offboarding-db-tests.yml"
   push:
     branches:
+      - integration/v2-security-admin-reconcile
       - security/transactional-employee-offboarding
     paths:
       - "supabase/migrations/*transactional_employee_offboarding.sql"
