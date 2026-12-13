@@ -1,0 +1,46 @@
+name: Daily sales payment method policy database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*daily_sales_payment_method_policy.sql"
+      - "tests/daily-sales-payment-method-policy.*.sql"
+      - ".github/workflows/daily-sales-payment-method-policy.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*daily_sales_payment_method_policy.sql"
+      - "tests/daily-sales-payment-method-policy.*.sql"
+      - ".github/workflows/daily-sales-payment-method-policy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create daily-sales fixture with historical ShopeeFood
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/daily-sales-payment-method-policy.setup.sql
+      - name: Apply daily-sales payment policy migration
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213003100_daily_sales_payment_method_policy.sql
+      - name: Test rejection and historical preservation
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/daily-sales-payment-method-policy.test.sql
