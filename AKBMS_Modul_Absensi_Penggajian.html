@@ -31,7 +31,7 @@ async function loadAttendanceSummary(){
  if(!ids.length){$('attendanceSummary').innerHTML='<p class="muted">Belum ada karyawan aktif di outlet ini.</p>';return}
  const [attendanceResult,settingsResult]=await Promise.all([
   sb.from('attendance_records').select('employee_user_id,recorded_at,attendance_type,photo_path,latitude,longitude,location_accuracy_m,notes').eq('branch_id',bid).in('employee_user_id',ids).gte('recorded_at',from).lt('recorded_at',to).order('recorded_at'),
-  sb.from('employee_pay_settings').select('employee_user_id,effective_from').eq('branch_id',bid).eq('is_active',true).in('employee_user_id',ids).lte('effective_from',period.end).order('effective_from',{ascending:false})
+  sb.from('employee_pay_settings').select('employee_user_id,effective_from').eq('branch_id',bid).in('employee_user_id',ids).lte('effective_from',period.end).order('effective_from',{ascending:false})
  ]);
  if(attendanceResult.error)throw attendanceResult.error;if(settingsResult.error)throw settingsResult.error;
  const effective=new Map();
