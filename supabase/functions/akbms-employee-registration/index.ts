@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
       .single();
     if (insertError || !invite) return json({ error: "Tautan undangan gagal dibuat." }, 500);
 
-    const registrationUrl = "https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Daftar_Karyawan.html?token=" + token;
+    const registrationUrl = "https://ardyanwidodo.github.io/akbms-arjuna-kebab/AKBMS_Daftar_Karyawan_Invite.html?token=" + token;
     return json({
       success: true,
       registration_url: registrationUrl,
