@@ -27,17 +27,16 @@ Unlinked employee records can also be marked resigned without deleting their his
 - It does not automatically cancel future schedules; historical and future schedule rows remain for a separate explicit operational decision.
 - The same target-UID advisory lock used by ordinary assignment serializes linked-account assignment and offboarding. If the link changes during the initial read/lock sequence, the RPC aborts and asks for a retry.
 
-## Important incomplete step: Supabase Auth ban and session revocation
+## Auth ban and access-token behavior
 
-This migration intentionally performs only the transactional database portion. It cannot ban the Auth user or revoke active Auth sessions inside the PostgreSQL transaction.
+The same draft branch now includes a replacement for `akbms-archive-employee`:
+- The Edge Function keeps JWT verification enabled and independently verifies the caller with `auth.getUser()`.
+- It does not trust a client-supplied actor ID or perform its own role decision. It calls the Owner-only RPC using the caller's JWT; the database derives the actor from `auth.uid()`.
+- Only after the database transaction commits does it use the Auth Admin API to ban the target account.
+- If the database transaction succeeds but the Auth ban fails, the function returns HTTP 202 with `database_offboarded=true`, `auth_banned=false`, and the same request ID can be retried safely.
+- If the Auth ban succeeds, the response states that the database and Auth ban are complete.
 
-The trusted Edge Function must be updated in a separate reviewed change to:
-- Verify the caller JWT with Supabase Auth.
-- Invoke the Owner-only RPC using the caller's JWT so the database derives the actor from auth.uid().
-- After the RPC commits, ban the target Auth user and revoke sessions using the Admin Auth API.
-- Return an explicit partial-success result if the database offboarding succeeded but Auth ban/session revocation failed, and allow an idempotent retry using the same request ID.
-
-Until that Edge Function work is complete and deployed, database access is blocked by inactive-profile and removed-membership guards, but the Auth account itself is not yet banned.
+**Important token limitation:** a ban does not make already-issued access JWTs instantly disappear. Those JWTs may remain cryptographically valid until their expiry. The active-profile, role-helper, RLS, and Storage gates in the dependent migrations deny AKBMS data access immediately after the database transaction. The Edge Function does not read or expose employee refresh tokens or attempt unsupported direct edits to Supabase Auth internals.
 
 ## Tests
 
@@ -56,6 +55,6 @@ Tests cover:
 
 - Draft only; no production migration has been applied.
 - Depends on PR #6 active-profile role helpers.
-- The Edge Function Auth ban/session revocation step is not included in this PR.
+- The Edge Function ban step is included in this draft branch; full staging must verify the deployed Auth ban behavior and partial-success retry.
 - Full Supabase staging and true concurrent assignment/offboarding tests remain required.
 - A separate policy decision is still needed for former employees' access to historical payroll statements.
