@@ -68,6 +68,7 @@ begin
   if not public.can_operate_pos_branch(p_branch_id) then
     raise exception 'Akun ini tidak memiliki hak mencatat transaksi outlet.';
   end if;
+  perform pg_sleep(2); -- hold the first request open so the parallel retry must wait on the unique key
   insert into public.pos_transactions(branch_id,transaction_date,payment_method,created_by,notes)
   values(p_branch_id,p_transaction_date,p_payment_method,auth.uid(),p_notes)
   returning id into v_id;
