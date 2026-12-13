@@ -141,6 +141,26 @@ begin
 end;
 $test$;
 
+-- Admin can view the pending expense but must not approve or reject it.
+do $test$
+declare v_error text;
+begin
+ begin
+  perform public.akbms_review_operational_expense(
+   '86000000-0000-0000-0000-000000000002','approved',null
+  );
+ exception when others then v_error := sqlerrm;
+ end;
+ if v_error is null or position('tidak memiliki hak meninjau' in lower(v_error))=0 then
+  raise exception 'Operational Admin must not review expenses; got: %',v_error;
+ end if;
+ if (select status from public.operational_expenses
+     where id='86000000-0000-0000-0000-000000000002') <> 'pending' then
+  raise exception 'Operational Admin changed the pending expense status';
+ end if;
+end
+$test$;
+
 -- Admin cannot bypass the read-only policies with direct table writes.
 set role authenticated;
 do $test$
@@ -182,6 +202,27 @@ begin
 end;
 $test$;
 reset role;
+
+-- The assigned Branch Manager can review the same pending expense.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+set role authenticated;
+select public.akbms_review_operational_expense(
+ '86000000-0000-0000-0000-000000000002','approved',null
+);
+reset role;
+
+do $test$
+begin
+ if (select status from public.operational_expenses
+     where id='86000000-0000-0000-0000-000000000002') <> 'approved' then
+  raise exception 'Branch Manager could not approve expense in own branch';
+ end if;
+ if (select approved_by from public.operational_expenses
+     where id='86000000-0000-0000-0000-000000000002') <> '00000000-0000-0000-0000-000000000003' then
+  raise exception 'Expense reviewer identity was not recorded correctly';
+ end if;
+end
+$test$;
 
 do $test$
 begin
