@@ -229,6 +229,7 @@ declare
   v_is_global_manager boolean;
   v_is_branch_manager boolean;
   v_has_membership boolean;
+  v_has_protected_role boolean;
 begin
   if p_actor_user_id is null or p_employee_id is null then
     raise exception 'Akun pemohon dan karyawan wajib diisi.';
@@ -290,6 +291,15 @@ begin
     select 1 from public.branch_memberships
     where user_id = v_employee.auth_user_id
   ) into v_has_membership;
+  select exists (
+    select 1 from public.branch_memberships
+    where user_id = v_employee.auth_user_id
+      and role in ('owner','central_admin','admin')
+  ) into v_has_protected_role;
+
+  if v_has_protected_role and not v_is_owner then
+    raise exception 'Hanya Owner yang dapat mengubah akun Owner, Admin Pusat, atau Admin Operasional.';
+  end if;
 
   if not v_has_membership and not v_is_owner then
     raise exception 'Pendaftaran baru hanya dapat disetujui dan diberi penugasan pertama oleh Owner.';
