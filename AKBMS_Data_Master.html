@@ -123,7 +123,7 @@ function renderEmployees(rows){
  if(!filtered.length){box.innerHTML='<div class="muted">'+(employeeView==='resigned'?'Belum ada staf resign.':'Tidak ada staf yang cocok dengan pencarian.')+'</div>';return;}
  filtered.forEach(r=>{
   const d=document.createElement('button');d.type='button';d.className='item';d.style.cssText='width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);display:flex;align-items:center';
-  const status=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
+  const status=r.employment_status==='resigned'?'Resign':r.employment_status!=='active'?'Tidak aktif':(r.auth_user_id&&!r._hasMembership?'Menunggu penugasan':'Aktif');
   d.innerHTML='<span style="display:flex;align-items:center;gap:11px"><span style="width:34px;height:34px;border-radius:50%;background:#e8f2eb;color:#176b43;display:grid;place-items:center;font-weight:800">'+esc((r.full_name||'S').slice(0,1).toUpperCase())+'</span><span><strong>'+esc(r.full_name)+'</strong><small>'+esc(r.position_name||'Staf')+'</small></span></span><span style="display:flex;align-items:center;gap:8px"><small style="color:'+(r.employment_status==='active'?'#176b43':'#68766e')+'">'+status+'</small><span>›</span></span>';
   d.addEventListener('click',()=>openStaffDetail(r));box.appendChild(d);
  });
@@ -131,7 +131,7 @@ function renderEmployees(rows){
 async function openStaffDetail(r){
  selectedEmployee=r;showStaffPage('detail');
  $('detailAvatar').textContent=(r.full_name||'S').slice(0,1).toUpperCase();$('detailName').textContent=r.full_name||'Staf';
- $('detailStatus').textContent=r.employment_status==='active'?'Aktif':r.employment_status==='resigned'?'Resign':'Tidak aktif';
+ $('detailStatus').textContent=r.employment_status==='resigned'?'Resign':r.employment_status!=='active'?'Tidak aktif':(r.auth_user_id&&!r._hasMembership?'Menunggu penugasan Owner':'Aktif');
  $('detailPhone').textContent=r.phone||'—';$('detailEmail').textContent=r.email||'—';
  $('detailAccount').textContent=r.auth_user_id?'Akun AKBMS sudah terhubung':'Belum terhubung dengan akun AKBMS';
  fillBranchSelect($('detailBranch'),r.branch_id);if(!$('detailBranch').querySelector('option[value=""]'))$('detailBranch').insertAdjacentHTML('afterbegin','<option value="">Pilih outlet</option>');$('detailBranch').options[0].textContent='Pilih outlet';
@@ -202,7 +202,18 @@ async function load(){
  if(b.error)show('Gagal memuat daftar outlet: '+b.error.message,true);
  else {branchRows=b.data||[];const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif'));}
  if(e.error)show('Gagal memuat daftar karyawan: '+e.error.message,true);
- else renderEmployees(e.data);
+ else {
+  const rows=e.data||[];
+  const linkedIds=[...new Set(rows.map(r=>r.auth_user_id).filter(Boolean))];
+  let linkedUsers=new Set();
+  if(linkedIds.length){
+   const {data:members,error:membershipError}=await sb.from('branch_memberships').select('user_id').in('user_id',linkedIds);
+   if(membershipError)show('Gagal memeriksa penugasan akun: '+membershipError.message,true);
+   else linkedUsers=new Set((members||[]).map(m=>m.user_id));
+  }
+  rows.forEach(r=>{r._hasMembership=!!r.auth_user_id&&linkedUsers.has(r.auth_user_id);});
+  renderEmployees(rows);
+ }
  if(p.error)show('Gagal memuat daftar produk: '+p.error.message,true);
  else render('productList',p.data,x=>x.product_name,x=>x.sku+' • '+x.unit+' • Rp'+Number(x.sale_price||0).toLocaleString('id-ID'));
 }
