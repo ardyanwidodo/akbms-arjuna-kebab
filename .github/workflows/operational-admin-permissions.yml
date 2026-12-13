@@ -7,6 +7,7 @@ on:
       - "supabase/migrations/*operational_admin_permissions.sql"
       - "supabase/migrations/*active_service_role_assignment_guards.sql"
       - "supabase/migrations/*reconcile_active_admin_authorization.sql"
+      - "supabase/migrations/*secure_operational_expense_review.sql"
       - "tests/active-admin-security-integration.setup.sql"
       - "tests/operational-admin-permissions.*.sql"
       - ".github/workflows/operational-admin-permissions.yml"
@@ -58,5 +59,7 @@ jobs:
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001000_active_service_role_assignment_guards.sql
       - name: Reconcile final active Admin authorization
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001900_reconcile_active_admin_authorization.sql
-      - name: Verify Admin read-only scope and warehouse receipt exception
+      - name: Secure expense review with active actor guard
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213003000_secure_operational_expense_review.sql
+      - name: Verify Admin read-only scope, warehouse receipt exception, and expense review roles
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/operational-admin-permissions.test.sql
