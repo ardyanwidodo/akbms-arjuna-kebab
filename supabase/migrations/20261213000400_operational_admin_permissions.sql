@@ -139,21 +139,7 @@ grant execute on function public.akbms_adjust_warehouse_stock(uuid,text,numeric,
 
 -- Treat the operational Admin as a global read-only branch member.
 -- This also unlocks the existing direct-use stock summary RPC and SELECT policies.
-create or replace function public.is_branch_member(target_branch uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public, pg_temp
-as $function$
-  select public.is_global_admin()
-      or public.is_global_manager()
-      or exists (
-        select 1 from public.branch_memberships bm
-        where bm.user_id = auth.uid()
-          and bm.branch_id = target_branch
-      );
-$function$;
+
 
 -- Admin needs read-only direct-use stock summary without broadening
 -- is_branch_member(), which is also used by expense INSERT policies.
