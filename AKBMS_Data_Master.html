@@ -79,7 +79,23 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
 <div class="field"><label>Radius absensi Kasir (meter)</label><input name="geofence_radius_m" type="number" min="10" max="1000" step="1" value="100" required></div>
 <div class="field"><label>Geofence absensi</label><select name="geofence_enabled"><option value="true" selected>Aktif</option><option value="false">Nonaktif sementara</option></select></div>
 <div class="field"><label>Status outlet</label><select name="is_active"><option value="true">Aktif</option><option value="false">Tidak aktif</option></select></div>
-</div><div class="actions"><button type="submit">Simpan outlet</button></div></form><div id="branchList" class="list"></div></section>
+</div><div class="actions"><button type="submit">Simpan outlet</button></div></form><div id="branchList" class="list"></div>
+<div class="panel" id="branchGeoEditor" style="margin-top:14px">
+<h3>Perbarui GPS outlet yang sudah ada</h3>
+<p class="muted">Gunakan ini untuk melengkapi koordinat outlet lama atau mengubah radius absensi. Ambil GPS saat berada tepat di lokasi outlet. Geofence aktif akan membatasi absensi Kasir sesuai radius yang tersimpan.</p>
+<form id="branchGeoForm">
+<div class="field"><label>Outlet</label><select id="geoBranch" required></select></div>
+<div class="grid">
+<div class="field"><label>Latitude *</label><input id="existingBranchLatitude" type="number" step="any" min="-90" max="90" required></div>
+<div class="field"><label>Longitude *</label><input id="existingBranchLongitude" type="number" step="any" min="-180" max="180" required></div>
+<div class="field"><label>Radius absensi Kasir (meter)</label><input id="existingBranchRadius" type="number" min="10" max="1000" step="1" required></div>
+<div class="field"><label>Geofence absensi</label><select id="existingBranchGeofence"><option value="true">Aktif</option><option value="false">Nonaktif sementara</option></select></div>
+</div>
+<div class="actions"><button type="button" class="secondary" id="captureExistingBranchGps">Ambil koordinat GPS saya</button><span id="existingBranchGpsStatus" class="muted">Belum mengambil GPS.</span></div>
+<div id="existingBranchGeoStatus" class="muted" style="margin-top:8px"></div>
+<div class="actions"><button type="submit">Simpan pengaturan GPS outlet</button></div>
+</form>
+</div></section>
 <section id="product" class="panel hidden"><h2>Tambah menu / produk</h2><p class="muted">Membuat master produk. Resep dan relasi bahan baku tetap diatur pada modul resep, bukan otomatis dibuat di formulir ini.</p>
 <form id="productForm"><div class="grid">
 <div class="field"><label>SKU *</label><input name="sku" required maxlength="60" placeholder="Contoh: MN-KEBAB-KECIL"></div>
@@ -114,6 +130,15 @@ const val=(f,n)=>f.elements[n].value.trim();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(id,rows,title,sub){const box=$(id);box.innerHTML='';if(!rows?.length){box.innerHTML='<div class="muted">Belum ada data untuk ditampilkan.</div>';return;}rows.forEach(r=>{const d=document.createElement('div');d.className='item';const a=document.createElement('div');a.innerHTML='<strong>'+esc(title(r))+'</strong><small>'+esc(sub(r))+'</small>';d.appendChild(a);box.appendChild(d);});}
 let employeeView='active';let employeeRows=[];let branchRows=[];let selectedEmployee=null;let selectedRole='employee';
+function populateGeoEditor(){
+ const b=branchRows.find(x=>x.id===$('geoBranch').value);
+ $('existingBranchLatitude').value=b?.latitude??'';
+ $('existingBranchLongitude').value=b?.longitude??'';
+ $('existingBranchRadius').value=b?.geofence_radius_m??100;
+ $('existingBranchGeofence').value=b?.geofence_enabled?'true':'false';
+ $('existingBranchGpsStatus').textContent='Koordinat tersimpan: '+(b?.latitude!=null&&b?.longitude!=null?'tersedia':'belum tersedia')+'.';
+ $('existingBranchGeoStatus').textContent=b?(b.geofence_enabled&&b.latitude!=null&&b.longitude!=null?'Geofence aktif • radius '+Number(b.geofence_radius_m||100)+' meter.':'PERINGATAN: geofence belum aktif atau koordinat belum lengkap. Absensi Kasir belum dibatasi radius 100 meter.'):'Pilih outlet untuk memeriksa pengaturan geofence.';
+}
 function fillBranchSelect(sel,current){sel.innerHTML='<option value="">Pilih outlet</option>'+branchRows.filter(b=>b.is_active).map(b=>'<option value="'+esc(b.id)+'">'+esc(b.branch_code+' — '+b.branch_name)+'</option>').join('');sel.value=current||'';}
 function showStaffPage(page){$('staffListPage').classList.toggle('hidden',page!=='list');$('staffAddPage').classList.toggle('hidden',page!=='add');$('staffDetailPage').classList.toggle('hidden',page!=='detail');$('editEmployeePanel').classList.add('hidden');}
 function renderEmployees(rows){
@@ -212,12 +237,12 @@ async function loadSettings(){const {data,error}=await sb.from('business_setting
 async function saveSettings(ev){ev.preventDefault();const f=ev.currentTarget,btn=f.querySelector('button[type=submit]');btn.disabled=true;try{const payload={settings_key:'primary',brand_name:val(f,'brand_name'),legal_business_name:val(f,'legal_business_name')||null,legal_entity_type:val(f,'legal_entity_type')||null,business_phone:val(f,'business_phone')||null,business_email:val(f,'business_email')||null,logo_url:val(f,'logo_url')||null,business_address:val(f,'business_address')||null,primary_color:val(f,'primary_color')||'#176b43',updated_by:uid,updated_at:new Date().toISOString()};const {error}=await sb.from('business_settings').upsert(payload,{onConflict:'settings_key'});if(error)throw error;show('Identitas usaha berhasil disimpan. Nama brand dan nama badan usaha tersimpan terpisah.');await loadSettings();}catch(e){show('Identitas usaha gagal disimpan: '+e.message,true);}finally{btn.disabled=false;}}
 async function load(){
  const [b,e,p]=await Promise.all([
-  sb.from('branches').select('id,branch_code,branch_name,is_active').order('branch_name'),
+  sb.from('branches').select('id,branch_code,branch_name,is_active,latitude,longitude,geofence_radius_m,geofence_enabled').order('branch_name'),
   sb.from('employee_records').select('id,full_name,phone,email,position_name,employment_status,branch_id,auth_user_id,resigned_at,resignation_note,branches(branch_name)').order('created_at',{ascending:false}).limit(200),
   sb.from('products').select('sku,product_name,unit,sale_price,is_active').order('product_name').limit(15)
  ]);
  if(b.error)show('Gagal memuat daftar outlet: '+b.error.message,true);
- else {branchRows=b.data||[];const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif'));}
+ else {branchRows=b.data||[];const sel=$('staffBranch');sel.innerHTML='<option value="">Belum ditentukan</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');render('branchList',b.data,x=>x.branch_code,x=>x.branch_name+(x.is_active?' • Aktif':' • Tidak aktif')+' • Geofence: '+(x.geofence_enabled&&x.latitude!=null&&x.longitude!=null?'Aktif '+Number(x.geofence_radius_m||100)+' m':'PERLU DICEK / NONAKTIF'));$('geoBranch').innerHTML='<option value="">Pilih outlet</option>'+(b.data||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.branch_code+' — '+x.branch_name)+'</option>').join('');if(!$('geoBranch').value){const preferred=(b.data||[]).find(x=>x.is_active)||((b.data||[])[0]);$('geoBranch').value=preferred?.id||'';}populateGeoEditor();}
  if(e.error)show('Gagal memuat daftar karyawan: '+e.error.message,true);
  else {
   const rows=e.data||[];
@@ -255,7 +280,44 @@ $('pendingStaffBtn').addEventListener('click',()=>{employeeView='pending';load()
 $('resignedStaffBtn').addEventListener('click',()=>{employeeView='resigned';load();});
 $('settingsForm').addEventListener('submit',saveSettings);
 bindForm('staffForm','employee_records',f=>({full_name:val(f,'full_name'),phone:val(f,'phone')||null,email:val(f,'email')||null,position_name:val(f,'position_name')||null,branch_id:val(f,'branch_id')||null,employment_status:val(f,'employment_status'),notes:val(f,'notes')||null,created_by:uid}),'Data karyawan berhasil disimpan. Akun login belum dibuat.');
-$('captureBranchGps').addEventListener('click',()=>{const status=$('branchGpsStatus');if(!navigator.geolocation){status.textContent='Browser tidak mendukung GPS.';return;}if(!window.isSecureContext){status.textContent='GPS memerlukan halaman HTTPS.';return;}status.textContent='Mengambil koordinat…';navigator.geolocation.getCurrentPosition(pos=>{$('newBranchLatitude').value=pos.coords.latitude.toFixed(7);$('newBranchLongitude').value=pos.coords.longitude.toFixed(7);status.textContent='Koordinat berhasil diambil • akurasi ±'+Math.round(pos.coords.accuracy)+' meter. Pastikan Anda berada di lokasi outlet.';},err=>{const detail=String(err.message||'');if(detail.includes('UserHandle')||detail.includes('API call from')){status.textContent='Layanan lokasi Android/Google Play Services menolak permintaan dari profil aplikasi ini. Coba buka halaman langsung di Chrome utama (bukan browser dalam aplikasi / profil kerja / aplikasi ganda), aktifkan Lokasi dan izin lokasi Chrome, lalu coba lagi. Jika tetap gagal, isi koordinat latitude dan longitude secara manual dari pin Google Maps saat berada di outlet.';}else if(err.code===1){status.textContent='Izin lokasi ditolak. Izinkan akses lokasi untuk Chrome pada Pengaturan Android, lalu muat ulang halaman.';}else if(err.code===2){status.textContent='Lokasi tidak tersedia. Aktifkan GPS/Lokasi perangkat dan coba di area terbuka.';}else if(err.code===3){status.textContent='Permintaan GPS melewati batas waktu. Coba lagi di area terbuka dengan GPS aktif.';}else{status.textContent='GPS gagal: '+detail+' Coba browser Chrome utama atau masukkan koordinat secara manual.';}},{enableHighAccuracy:true,timeout:20000,maximumAge:0});});
+function captureCoordinates(latId,lonId,statusId){
+ const status=$(statusId);
+ if(!navigator.geolocation){status.textContent='Browser tidak mendukung GPS.';return;}
+ if(!window.isSecureContext){status.textContent='GPS memerlukan halaman HTTPS.';return;}
+ status.textContent='Mengambil koordinat…';
+ navigator.geolocation.getCurrentPosition(pos=>{
+  $(latId).value=pos.coords.latitude.toFixed(7);
+  $(lonId).value=pos.coords.longitude.toFixed(7);
+  status.textContent='Koordinat berhasil diambil • akurasi ±'+Math.round(pos.coords.accuracy)+' meter. Pastikan perangkat berada di lokasi outlet.';
+ },err=>{
+  const detail=String(err.message||'');
+  if(err.code===1)status.textContent='Izin lokasi ditolak. Izinkan akses lokasi untuk Chrome, lalu coba lagi.';
+  else if(err.code===2)status.textContent='Lokasi tidak tersedia. Aktifkan GPS perangkat dan coba di area terbuka.';
+  else if(err.code===3)status.textContent='Permintaan GPS melewati batas waktu. Coba lagi di area terbuka.';
+  else status.textContent='GPS gagal: '+detail+' Isi koordinat manual dari pin Google Maps saat berada di outlet.';
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+$('captureBranchGps').addEventListener('click',()=>captureCoordinates('newBranchLatitude','newBranchLongitude','branchGpsStatus'));
+$('captureExistingBranchGps').addEventListener('click',()=>captureCoordinates('existingBranchLatitude','existingBranchLongitude','existingBranchGpsStatus'));
+$('geoBranch').addEventListener('change',populateGeoEditor);
+$('branchGeoForm').addEventListener('submit',async ev=>{
+ ev.preventDefault();
+ const btn=ev.currentTarget.querySelector('button[type=submit]');
+ const branchId=$('geoBranch').value,latitude=Number($('existingBranchLatitude').value),longitude=Number($('existingBranchLongitude').value),radius=Number($('existingBranchRadius').value),enabled=$('existingBranchGeofence').value==='true';
+ if(!branchId){show('Pilih outlet terlebih dahulu.',true);return;}
+ if(!Number.isFinite(latitude)||latitude < -90||latitude>90||!Number.isFinite(longitude)||longitude < -180||longitude>180){show('Koordinat GPS outlet tidak valid.',true);return;}
+ if(!Number.isInteger(radius)||radius<10||radius>1000){show('Radius absensi harus antara 10 sampai 1.000 meter.',true);return;}
+ btn.disabled=true;
+ try{
+  const {error}=await sb.rpc('akbms_update_branch_geofence',{p_branch_id:branchId,p_latitude:latitude,p_longitude:longitude,p_geofence_radius_m:radius,p_geofence_enabled:enabled});
+  if(error)throw error;
+  show('Pengaturan GPS outlet berhasil diperbarui. Pastikan titik koordinat benar sebelum kasir melakukan absensi.');
+  await load();
+  $('geoBranch').value=branchId;
+  populateGeoEditor();
+ }catch(e){show('Pengaturan GPS gagal disimpan: '+(e.message||String(e)),true);}
+ finally{btn.disabled=false;}
+});
 bindForm('branchForm','branches',f=>{const lat=Number(val(f,'latitude')),lon=Number(val(f,'longitude')),radius=Number(val(f,'geofence_radius_m'));if(!Number.isFinite(lat)||lat < -90||lat>90||!Number.isFinite(lon)||lon < -180||lon>180)throw new Error('Koordinat GPS outlet tidak valid.');if(!Number.isFinite(radius)||radius<10||radius>1000)throw new Error('Radius absensi harus antara 10 sampai 1.000 meter.');return {branch_code:val(f,'branch_code').toUpperCase(),branch_name:val(f,'branch_name'),address:val(f,'address')||null,latitude:lat,longitude:lon,geofence_radius_m:radius,geofence_enabled:val(f,'geofence_enabled')==='true',is_active:val(f,'is_active')==='true'};},'Outlet berhasil disimpan. Manager otomatis mendapat akses pengelolaan ke outlet yang dibuat.');
 bindForm('productForm','products',f=>({sku:val(f,'sku').toUpperCase(),product_name:val(f,'product_name'),unit:val(f,'unit'),sale_price:Number(val(f,'sale_price')),cost_price:Number(val(f,'cost_price')),is_active:val(f,'is_active')==='true',created_by:uid}),'Menu / produk berhasil disimpan.');
 init();
