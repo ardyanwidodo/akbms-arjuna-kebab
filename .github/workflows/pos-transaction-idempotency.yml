@@ -5,6 +5,7 @@ on:
     paths:
       - "supabase/migrations/*pos_transaction_idempotency.sql"
       - "tests/pos-transaction-idempotency.*.sql"
+      - "tests/pos-idempotency-concurrency.sh"
       - ".github/workflows/pos-transaction-idempotency.yml"
   push:
     branches:
