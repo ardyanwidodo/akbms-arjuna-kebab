@@ -43,7 +43,7 @@ jobs:
       - name: Create minimal Supabase-compatible RLS and Storage schema
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-rls-storage-policies.setup.sql
       - name: Apply shared active-profile authorization helper
-        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
       - name: Apply active RLS and Storage policies
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000800_active_rls_storage_policies.sql
       - name: Test self-scoped RLS and attendance photo access
