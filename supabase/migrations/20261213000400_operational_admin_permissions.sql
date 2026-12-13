@@ -81,8 +81,9 @@ begin
   if not exists (
     select 1 from public.products
     where id = p_product_id and is_active = true
+      and (not v_is_admin or product_type = 'ingredient')
   ) then
-    raise exception 'Produk tidak ditemukan atau tidak aktif.';
+    raise exception 'Produk bahan baku tidak ditemukan atau tidak aktif.';
   end if;
 
   select coalesce(quantity,0) into v_current
@@ -329,10 +330,22 @@ create policy operational_admin_branches_read
   using (public.is_operational_admin());
 create policy operational_admin_memberships_read
   on public.branch_memberships for select to authenticated
-  using (public.is_operational_admin());
+  using (
+    public.is_operational_admin()
+    and (user_id = auth.uid() or exists (
+      select 1 from public.employee_records er
+      where er.auth_user_id = branch_memberships.user_id
+    ))
+  );
 create policy operational_admin_profiles_read
   on public.profiles for select to authenticated
-  using (public.is_operational_admin());
+  using (
+    public.is_operational_admin()
+    and (id = auth.uid() or exists (
+      select 1 from public.employee_records er
+      where er.auth_user_id = profiles.id
+    ))
+  );
 create policy operational_admin_employee_records_read
   on public.employee_records for select to authenticated
   using (public.is_operational_admin());
