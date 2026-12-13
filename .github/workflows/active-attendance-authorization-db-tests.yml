@@ -9,6 +9,7 @@ on:
       - ".github/workflows/active-attendance-authorization-db-tests.yml"
   push:
     branches:
+      - integration/v2-security-admin-reconcile
       - security/active-attendance-authorization
     paths:
       - "supabase/migrations/*active_attendance_authorization.sql"
