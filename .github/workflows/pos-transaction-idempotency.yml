@@ -44,3 +44,5 @@ jobs:
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213002400_pos_transaction_idempotency.sql
       - name: Test retries, payload mismatch, actor scope and least privilege
         run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/pos-transaction-idempotency.test.sql
+      - name: Test concurrent retry serialization
+        run: bash tests/pos-idempotency-concurrency.sh
