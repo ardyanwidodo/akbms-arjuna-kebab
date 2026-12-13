@@ -15,7 +15,7 @@ $function$;
 create or replace function storage.foldername(p_name text)
 returns text[] language sql immutable
 as $function$
-  select string_to_array(p_name, '/')[1:array_length(string_to_array(p_name, '/'),1)-1];
+  select (string_to_array(p_name, '/'))[1:array_length(string_to_array(p_name, '/'),1)-1];
 $function$;
 
 create type public.akbms_role as enum ('owner','central_admin','branch_manager','employee');
