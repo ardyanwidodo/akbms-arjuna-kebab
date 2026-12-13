@@ -1,0 +1,50 @@
+name: Active RLS and Storage policy database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*active_rls_storage_policies.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "tests/active-rls-storage-policies.*.sql"
+      - ".github/workflows/active-rls-storage-policies-db-tests.yml"
+  push:
+    branches:
+      - security/active-rls-storage-policies
+    paths:
+      - "supabase/migrations/*active_rls_storage_policies.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "tests/active-rls-storage-policies.*.sql"
+      - ".github/workflows/active-rls-storage-policies-db-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create minimal Supabase-compatible RLS and Storage schema
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-rls-storage-policies.setup.sql
+      - name: Apply shared active-profile authorization helper
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000500_active_profile_role_guards.sql
+      - name: Apply active RLS and Storage policies
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000800_active_rls_storage_policies.sql
+      - name: Test self-scoped RLS and attendance photo access
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-rls-storage-policies.test.sql
