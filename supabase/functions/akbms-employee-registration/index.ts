@@ -93,21 +93,39 @@ Deno.serve(async (req: Request) => {
     if (inviteError) return json({ error: "Undangan gagal diperiksa." }, 500);
     if (!invite) return json({ error: "Tautan undangan tidak valid atau sudah kedaluwarsa." }, 400);
 
+    const verifier = createClient(url, anon, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const verifyCandidatePassword = async () => {
+      const { error } = await verifier.auth.signInWithPassword({ email, password });
+      return !error;
+    };
+    const linkUserToInvite = async (candidateUserId: string) => {
+      const { data, error } = await admin
+        .from("employee_registration_invites")
+        .update({ registered_user_id: candidateUserId })
+        .eq("id", invite.id)
+        .eq("status", "pending")
+        .is("registered_user_id", null)
+        .select("id")
+        .maybeSingle();
+      return !error && !!data;
+    };
+
     let userId: string | null = invite.registered_user_id || null;
     if (userId) {
       const { data: existing, error: getError } = await admin.auth.admin.getUserById(userId);
-      if (getError || !existing.user || (existing.user.email || "").toLowerCase() !== email) {
-        return json({ error: "Undangan sudah terhubung ke email lain. Hubungi Owner." }, 409);
+      if (
+        getError || !existing.user ||
+        (existing.user.email || "").toLowerCase() !== email ||
+        existing.user.user_metadata?.akbms_registration_invite_id !== invite.id
+      ) {
+        return json({ error: "Undangan sudah terhubung ke akun yang tidak cocok. Hubungi Owner." }, 409);
       }
 
       // The invite token must never become a password-reset credential.
-      // A retry is allowed only when the candidate proves possession of the
-      // password created during the first registration attempt.
-      const verifier = createClient(url, anon, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { error: passwordError } = await verifier.auth.signInWithPassword({ email, password });
-      if (passwordError) {
+      // A retry is allowed only when the candidate proves the original password.
+      if (!(await verifyCandidatePassword())) {
         return json({ error: "Pendaftaran sudah dimulai untuk email ini. Gunakan password awal yang sama atau hubungi Owner." }, 401);
       }
     } else {
@@ -117,22 +135,48 @@ Deno.serve(async (req: Request) => {
         email_confirm: true,
         user_metadata: { full_name: fullName, phone, akbms_registration_invite_id: invite.id },
       });
-      if (createError || !created.user) {
-        // Do not disclose whether an email already exists in the authentication system.
-        return json({ error: "Akun gagal dibuat. Periksa data pendaftaran atau hubungi Owner." }, 400);
+
+      if (created.user) {
+        userId = created.user.id;
+      } else if (createError) {
+        // Recover only an Auth account carrying this exact invite ID. This
+        // closes the crash window after createUser succeeds but before the
+        // invite row is linked; an unrelated pre-existing account is rejected.
+        let recoveredUser: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null;
+        for (let page = 1; page <= 10; page++) {
+          const { data: usersPage, error: listError } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+          if (listError) return json({ error: "Akun pendaftaran belum dapat dipulihkan. Hubungi Owner." }, 503);
+          recoveredUser = usersPage.users.find(user =>
+            (user.email || "").toLowerCase() === email &&
+            user.user_metadata?.akbms_registration_invite_id === invite.id
+          ) || null;
+          if (recoveredUser || usersPage.users.length < 1000) break;
+        }
+        if (!recoveredUser) {
+          // Do not disclose whether an unrelated email exists in Auth.
+          return json({ error: "Akun gagal dibuat. Periksa data pendaftaran atau hubungi Owner." }, 400);
+        }
+        userId = recoveredUser.id;
+        if (!(await verifyCandidatePassword())) {
+          return json({ error: "Akun pendaftaran ditemukan, tetapi password awal tidak cocok. Hubungi Owner." }, 401);
+        }
+      } else {
+        return json({ error: "Akun gagal dibuat. Silakan ulangi atau hubungi Owner." }, 500);
       }
-      userId = created.user.id;
-      const { data: linked, error: linkError } = await admin
-        .from("employee_registration_invites")
-        .update({ registered_user_id: userId })
-        .eq("id", invite.id)
-        .eq("status", "pending")
-        .is("registered_user_id", null)
-        .select("id")
-        .maybeSingle();
-      if (linkError || !linked) {
-        await admin.auth.admin.deleteUser(userId);
-        return json({ error: "Undangan sedang diproses atau sudah digunakan. Silakan muat ulang tautan." }, 409);
+
+      if (!userId) return json({ error: "Akun pendaftaran tidak dapat dipastikan." }, 500);
+      const linked = await linkUserToInvite(userId);
+      if (!linked) {
+        // Never delete an Auth user here: the invite may already have been
+        // linked by a concurrent request, and deletion could destroy that account.
+        const { data: latestInvite, error: latestError } = await admin
+          .from("employee_registration_invites")
+          .select("registered_user_id,status")
+          .eq("id", invite.id)
+          .maybeSingle();
+        if (latestError || latestInvite?.status !== "pending" || latestInvite.registered_user_id !== userId) {
+          return json({ error: "Undangan sedang diproses. Muat ulang tautan atau hubungi Owner." }, 409);
+        }
       }
     }
 
