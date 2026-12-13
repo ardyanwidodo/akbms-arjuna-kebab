@@ -32,8 +32,7 @@ begin
   select count(*) into v_count from public.daily_sales_items;
   if v_count <> 0 then raise exception 'Cashier must not read daily sales items'; end if;
 
-  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000005',false);
-  update public.profiles set is_active=false where id=auth.uid();
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000007',false);
   select count(*) into v_count from public.daily_sales;
   if v_count <> 0 then raise exception 'Inactive cashier must not read daily sales'; end if;
 end;
