@@ -14,7 +14,7 @@ create or replace function public.akbms_record_attendance(
 ) returns uuid
 language plpgsql
 security definer
-set search_path = public, auth, storage
+set search_path = public, auth, storage, pg_temp
 as $function$
 declare
   v_uid uuid := auth.uid();
