@@ -1,0 +1,46 @@
+name: Stock return payload validation database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*validate_stock_return_payload.sql"
+      - "tests/stock-return-payload.*.sql"
+      - ".github/workflows/stock-return-payload.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*validate_stock_return_payload.sql"
+      - "tests/stock-return-payload.*.sql"
+      - ".github/workflows/stock-return-payload.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated stock/warehouse fixtures
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/stock-return-payload.setup.sql
+      - name: Apply stock return validation migration
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001400_validate_stock_return_payload.sql
+      - name: Test stock return payload, inventory ledger and authorization
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/stock-return-payload.test.sql
