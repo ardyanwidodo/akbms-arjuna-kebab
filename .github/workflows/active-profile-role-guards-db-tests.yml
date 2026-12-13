@@ -8,6 +8,7 @@ on:
       - ".github/workflows/active-profile-role-guards-db-tests.yml"
   push:
     branches:
+      - integration/v2-security-admin-reconcile
       - security/active-profile-role-guards
     paths:
       - "supabase/migrations/*active_profile_role_guards.sql"
