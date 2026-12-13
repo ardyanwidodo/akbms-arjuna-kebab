@@ -2,7 +2,7 @@
 
 ## Scope
 
-Migration 20261213000800 adds a narrowly scoped authenticated RPC wrapper, public.akbms_current_actor_is_active(), around the private active-actor predicate introduced in migration 00500. The wrapper returns only the current caller's active-state boolean and has no user-supplied ID parameter. It is executable by authenticated only.
+Migration 20261213000800 adds a narrowly scoped authenticated RPC wrapper, public.akbms_current_actor_is_active(), around the private active-actor predicate introduced in migration 00400. The wrapper returns only the current caller's active-state boolean and has no user-supplied ID parameter. It is executable by authenticated only.
 
 The wrapper is used by self-scoped and reference-data policies so those policies can apply the same profile/employment gate without exposing the private implementation schema.
 
@@ -43,5 +43,5 @@ Tests verify active employee self-read, inactive and resigned account denial, ac
 ## Release gates
 
 - Draft only; no production RLS or Storage policy has been changed.
-- Depends on PR #6's migration 00500; this PR is based on the sequential draft branch chain.
+- Depends on PR #6's migration 00400; this PR is based on the sequential draft branch chain.
 - Full Supabase staging must test actual RLS grants, Storage owner semantics, invite onboarding, payroll history decision, and all role combinations before deployment.
