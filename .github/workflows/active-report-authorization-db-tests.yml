@@ -9,6 +9,7 @@ on:
       - ".github/workflows/active-report-authorization-db-tests.yml"
   push:
     branches:
+      - integration/v2-security-admin-reconcile
       - security/active-report-authorization
     paths:
       - "supabase/migrations/*active_reporting_authorization.sql"
