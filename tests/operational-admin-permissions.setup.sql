@@ -97,7 +97,8 @@ create table public.daily_sales_items (
 create table public.operational_expenses (
  id uuid primary key, branch_id uuid, expense_date date, category text,
  description text, amount numeric, payment_method text, notes text,
- status text, created_by uuid, approved_at timestamptz
+ status text, created_by uuid, approved_at timestamptz,
+ approved_by uuid, rejection_reason text, updated_at timestamptz default now()
 );
 create table public.cash_sessions (
  id uuid primary key, branch_id uuid, opened_at timestamptz, opening_cash numeric,
@@ -273,3 +274,12 @@ insert into public.operational_expenses(id,branch_id,expense_date,category,descr
  ('86000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',current_date,'Operasional','Tes biaya',10000,'Tunai','approved','00000000-0000-0000-0000-000000000003',now());
 insert into public.cash_sessions(id,branch_id,opened_at,opening_cash,closed_at,status,opened_by) values
  ('87000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',now()-interval '1 hour',0,null,'open','00000000-0000-0000-0000-000000000001');
+
+-- Pending expense for testing that Admin may read but cannot review.
+insert into public.operational_expenses(
+ id,branch_id,expense_date,category,description,amount,payment_method,status,created_by
+) values (
+ '86000000-0000-0000-0000-000000000002',
+ '10000000-0000-0000-0000-000000000001',current_date,'Operasional','Tes biaya pending',15000,'Tunai','pending',
+ '00000000-0000-0000-0000-000000000003'
+);
