@@ -377,17 +377,38 @@ $function$;
 revoke all on function public.akbms_apply_employee_assignment(uuid,uuid,uuid,text) from public, anon, authenticated;
 grant execute on function public.akbms_apply_employee_assignment(uuid,uuid,uuid,text) to service_role;
 
--- Grant SELECT at the SQL privilege layer as well as defining RLS policies below.
--- RLS remains enabled on these tables and continues to restrict row visibility.
--- Without these grants, policies alone cannot make the Admin report queries readable.
-grant select on table
-  public.branch_direct_use_allocations,
-  public.daily_sales,
-  public.daily_sales_items,
-  public.pos_transaction_item_addons,
-  public.pos_transaction_items,
-  public.pos_transactions
-to authenticated;
+-- Grant only the columns required by operational screens.
+-- RLS still restricts rows; column grants additionally keep HPP/COGS fields
+-- out of direct authenticated reads. Owner financial reports use the existing
+-- Owner-authorized financial RPC rather than exposing raw COGS columns.
+grant select (
+  id, usage_id, receipt_id, quantity_base, created_at
+) on public.branch_direct_use_allocations to authenticated;
+
+grant select (
+  id, branch_id, sales_date, status, total_quantity, total_revenue,
+  submitted_by, submitted_at, notes
+) on public.daily_sales to authenticated;
+
+grant select (
+  id, daily_sale_id, menu_product_id, quantity, unit_price, line_total,
+  payment_method
+) on public.daily_sales_items to authenticated;
+
+grant select (
+  id, transaction_item_id, addon_product_id, ingredient_product_id,
+  quantity, quantity_unit, unit_price, line_total, created_at
+) on public.pos_transaction_item_addons to authenticated;
+
+grant select (
+  id, transaction_id, menu_product_id, quantity, unit_price, line_total
+) on public.pos_transaction_items to authenticated;
+
+grant select (
+  id, branch_id, transaction_no, transaction_date, payment_method,
+  total_quantity, total_amount, status, notes, created_by, created_at,
+  voided_by, voided_at
+) on public.pos_transactions to authenticated;
 
 -- Read-only global visibility for Admin across the operational records requested.
 create policy operational_admin_branches_read
