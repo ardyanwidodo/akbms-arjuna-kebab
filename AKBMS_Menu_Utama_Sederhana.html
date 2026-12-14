@@ -107,7 +107,11 @@ main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
   if(error||!session){$('loginRequired').classList.remove('hidden');return}
   const {data:members,error:memberError}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
   if(memberError){$('loginRequired').classList.remove('hidden');$('loginRequired').querySelector('p').textContent='Tidak dapat memuat hak akses. Silakan masuk kembali atau hubungi admin.';return}
-  const roles=[...new Set((members||[]).map(x=>x.role))];
+  let roles=[...new Set((members||[]).map(x=>x.role))];
+  if(roles.includes('admin')){
+   const {data:activeAdmin,error:adminCheckError}=await sb.rpc('is_operational_admin');
+   if(adminCheckError||activeAdmin!==true)roles=roles.filter(r=>r!=='admin');
+  }
   const roleAliases={central_admin:'admin_pusat',branch_manager:'manajer_cabang',employee:'karyawan'};
   const allowed=new Set(roles.map(r=>roleAliases[r]||r));
   document.querySelectorAll('[data-roles]').forEach(el=>{
