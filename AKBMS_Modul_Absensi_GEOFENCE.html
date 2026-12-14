@@ -213,10 +213,8 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   if(!url||!key)return null;
   try{return window.supabase.createClient(url,key)}catch(e){return null}
  };
- const todayLocal=()=>{
-  const d=new Date(), y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
-  return `${y}-${m}-${day}`;
- };
+ const todayLocal=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const wibDayBounds=(date=todayLocal())=>{const [y,m,d]=date.split('-').map(Number),next=new Date(Date.UTC(y,m-1,d+1)).toISOString().slice(0,10);return {start:new Date(date+'T00:00:00+07:00').toISOString(),end:new Date(next+'T00:00:00+07:00').toISOString()};};
  const countRows=async(table,query=null)=>{
   let q=sb.from(table).select('*',{count:'exact',head:true});
   if (typeof query === 'function') {
@@ -244,7 +242,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
     countRows('branches'),
     countRows('profiles'),
     countRows('employee_schedules',q=>q.eq('work_date',date)),
-    countRows('attendance_records',q=>q.gte('recorded_at',date+'T00:00:00').lt('recorded_at',date+'T23:59:59.999'))
+    countRows('attendance_records',q=>q.gte('recorded_at',wibDayBounds(date).start).lt('recorded_at',wibDayBounds(date).end))
    ]);
    $('branches').textContent=bc;$('staff').textContent=pc;$('schedules').textContent=sc;$('attendance').textContent=ac;
    await loadBranches();
@@ -510,8 +508,8 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   },{enableHighAccuracy:false,timeout:20000,maximumAge:60000});
  }
  async function loadAttendanceHistory(){
-  const start=todayLocal()+'T00:00:00',end=todayLocal()+'T23:59:59.999';
-  const {data,error}=await sb.from('attendance_records').select('id,branch_id,employee_user_id,attendance_type,recorded_at,latitude,longitude,photo_path,notes').gte('recorded_at',start).lte('recorded_at',end).order('recorded_at',{ascending:false}).limit(100);
+  const {start,end}=wibDayBounds();
+  const {data,error}=await sb.from('attendance_records').select('id,branch_id,employee_user_id,attendance_type,recorded_at,latitude,longitude,photo_path,notes').gte('recorded_at',start).lt('recorded_at',end).order('recorded_at',{ascending:false}).limit(100);
   if(error)throw new Error(error.message);
   const rows=data||[],ids=[...new Set(rows.map(r=>r.branch_id))],uids=[...new Set(rows.map(r=>r.employee_user_id))];
   let branches=[],profiles=[];
