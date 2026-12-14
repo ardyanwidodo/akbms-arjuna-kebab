@@ -24,6 +24,7 @@ Status: design record based on a read-only review of the live database and the b
 | Attendance | View only across all outlets; no create/edit |
 | Stock | View stock across all outlets; may record warehouse receipt (`receipt`) for active ingredient products only |
 | Stock adjustment/opening/outflow | No permission |
+| POS pricing | Read branch-specific sale prices required to operate POS; no price changes |
 | Stock distribution/returns | View only across all outlets, including item-level transfer history; no create/edit |
 | Cash drawer sessions/reconciliation | No broad read access |
 | Payroll | No management permission unless separately approved |
