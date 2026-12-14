@@ -213,9 +213,8 @@ CREATE POLICY branch_prices_operational_admin_read
 ON public.branch_product_prices FOR SELECT TO authenticated
 USING (public.is_operational_admin());
 
-CREATE POLICY cash_sessions_operational_admin_read
-ON public.cash_sessions FOR SELECT TO authenticated
-USING (public.is_operational_admin());
+-- Cash sessions are intentionally excluded: operational Admin may use POS,
+-- but does not receive broad visibility into cash drawer reconciliation.
 
 CREATE POLICY daily_material_usage_operational_admin_read
 ON public.daily_material_usage FOR SELECT TO authenticated
