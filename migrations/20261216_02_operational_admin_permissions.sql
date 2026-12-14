@@ -464,3 +464,47 @@ USING (public.is_operational_admin());
 CREATE POLICY branch_direct_use_receipts_operational_admin_read
 ON public.branch_direct_use_receipts FOR SELECT TO authenticated
 USING (public.is_operational_admin());
+
+-- Read-only schedule feed with employee and branch labels; no schedule mutation.
+CREATE OR REPLACE FUNCTION public.akbms_admin_read_schedules(
+  p_from date DEFAULT (current_date - 7),
+  p_to date DEFAULT (current_date + 30)
+)
+RETURNS TABLE(
+  schedule_id uuid,
+  employee_name text,
+  branch_id uuid,
+  branch_name text,
+  work_date date,
+  start_time time,
+  end_time time,
+  notes text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_operational_admin() THEN
+    RAISE EXCEPTION 'Akses hanya untuk Admin operasional.';
+  END IF;
+  IF p_from IS NULL OR p_to IS NULL OR p_from>p_to OR p_to-p_from>90 THEN
+    RAISE EXCEPTION 'Rentang jadwal maksimal 91 hari.';
+  END IF;
+
+  RETURN QUERY
+  SELECT es.id,
+         COALESCE(pr.full_name,er.full_name,'Karyawan'),
+         es.branch_id,b.branch_name,es.work_date,es.start_time,es.end_time,es.notes
+  FROM public.employee_schedules es
+  LEFT JOIN public.profiles pr ON pr.id=es.employee_user_id
+  LEFT JOIN public.employee_records er ON er.auth_user_id=es.employee_user_id
+  LEFT JOIN public.branches b ON b.id=es.branch_id
+  WHERE es.work_date BETWEEN p_from AND p_to
+  ORDER BY es.work_date,es.start_time,b.branch_name;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_admin_read_schedules(date,date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_admin_read_schedules(date,date) TO authenticated;
