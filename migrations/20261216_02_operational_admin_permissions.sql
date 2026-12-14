@@ -622,6 +622,13 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Akun Owner tidak dapat diubah melalui penugasan karyawan.';
   END IF;
+  IF NOT v_is_owner AND EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=v_employee.auth_user_id
+      AND role IN ('admin','central_admin')
+  ) THEN
+    RAISE EXCEPTION 'Hanya Owner yang dapat mengubah penugasan Admin global.';
+  END IF;
 
   DELETE FROM public.branch_memberships
   WHERE user_id=v_employee.auth_user_id
