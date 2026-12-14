@@ -572,7 +572,6 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
  $('cancelEmployeeBtn').addEventListener('click',resetEmployeeForm);
  $('employeeForm').addEventListener('submit',saveEmployee);
  $('employeeRole').addEventListener('change',()=>{const isGlobalAdmin=$('employeeRole').value==='admin';$('employeeBranchWrap').hidden=isGlobalAdmin;$('employeeBranch').required=!isGlobalAdmin;if(isGlobalAdmin)$('employeeBranch').value='';});
- $('employeeRole').addEventListener('change',()=>{const isGlobalAdmin=$('employeeRole').value==='admin';$('employeeBranchWrap').hidden=isGlobalAdmin;$('employeeBranch').required=!isGlobalAdmin;if(isGlobalAdmin)$('employeeBranch').value='';});
  $('addScheduleBtn').addEventListener('click',async()=>{try{await loadScheduleBranchOptions();$('scheduleDate').value=todayLocal();$('scheduleFormWrap').hidden=false;$('scheduleFormWrap').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){showMsg('scheduleMsg',e.message,'err')}});
  $('cancelScheduleBtn').addEventListener('click',resetScheduleForm);
  $('scheduleBranch').addEventListener('change',async()=>{try{await loadScheduleEmployeeOptions($('scheduleBranch').value)}catch(e){showMsg('scheduleMsg',e.message,'err')}});
