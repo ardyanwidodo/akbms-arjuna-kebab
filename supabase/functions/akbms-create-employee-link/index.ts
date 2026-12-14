@@ -49,6 +49,19 @@ Deno.serve(async (req: Request) => {
   if (phone.length < 8 || phone.length > 30) return json({ error: "Nomor WhatsApp tidak valid." }, 400);
   if (invitedName.length < 2 || invitedName.length > 120) return json({ error: "Nama calon karyawan tidak valid." }, 400);
 
+  const { data: existingEmployee, error: employeeLookupError } = await admin
+    .from("employee_records")
+    .select("id")
+    .ilike("email", email)
+    .limit(1)
+    .maybeSingle();
+  if (employeeLookupError) return json({ error: "Gagal memeriksa data karyawan yang sudah ada." }, 500);
+  if (existingEmployee) {
+    return json({
+      error: "Email ini sudah tercatat sebagai data karyawan. Gunakan Data Master untuk menghubungkan akun yang sudah ada, bukan membuat pendaftaran baru."
+    }, 409);
+  }
+
   const { data: exists, error: existsError } = await admin.rpc("akbms_auth_email_exists", { p_email: email });
   if (existsError) return json({ error: "Gagal memeriksa akun yang sudah ada." }, 500);
   if (exists) return json({ error: "Email ini sudah memiliki akun autentikasi. Akun lama tidak diubah; gunakan proses penetapan akun yang sudah ada." }, 409);
