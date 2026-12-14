@@ -35,6 +35,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Employee directory shows name, position, branch, and status only; it must not expose phone, email, KTP, or private notes.
 - Operate POS on every active outlet.
 - Read POS transactions and line items across all outlets.
+- Verify `authenticated` has table-level SELECT on the four POS read tables (`pos_transactions`, `pos_transaction_items`, `pos_transaction_item_addons`, `pos_transaction_ingredient_usage`) and `anon`/`PUBLIC` do not; then verify RLS still restricts each role to its permitted branch scope.
 - Read daily sales, branch stock, warehouse stock, stock movements, and transfers across all outlets.
 - Read schedules and employee directory through the dedicated safe RPCs.
 - Read attendance through `akbms_admin_read_attendance`; verify the response contains no latitude, longitude, or photo storage path, and that date boundaries are interpreted in WIB (`Asia/Jakarta`).
@@ -46,6 +47,7 @@ These migrations have not been applied to production. Run this plan only in a di
 
 - POS transaction on an inactive outlet must fail.
 - Direct INSERT/UPDATE/DELETE against branch, employee, schedule, attendance, stock distribution, stock transfer, and inventory tables must fail.
+- Verify a signed-in user cannot read another outlet's POS rows despite the table-level SELECT grant; verify anonymous requests cannot read any POS transaction tables.
 - Expense approval/rejection through `akbms_review_operational_expense` must fail.
 - Expense insertion with another user's `created_by`, non-pending status, prefilled approval fields, NULL branch, or inactive branch must fail.
 - Warehouse movement types `opening`, `adjustment_in`, and `adjustment_out` must fail.
