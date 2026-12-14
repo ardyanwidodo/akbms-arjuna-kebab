@@ -456,14 +456,53 @@ $function$;
 REVOKE ALL ON FUNCTION public.akbms_adjust_warehouse_stock(uuid,text,numeric,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.akbms_adjust_warehouse_stock(uuid,text,numeric,text) TO authenticated;
 
--- Direct-use stock movement records are visible to Admin but remain read-only.
-CREATE POLICY branch_direct_use_allocations_operational_admin_read
-ON public.branch_direct_use_allocations FOR SELECT TO authenticated
-USING (public.is_operational_admin());
+-- Read-only direct-use stock summary across all outlets. Raw receipt and
+-- allocation tables remain restricted; the RPC exposes only available quantities.
+CREATE OR REPLACE FUNCTION public.akbms_admin_read_direct_use_stock()
+RETURNS TABLE(
+  branch_id uuid,
+  branch_name text,
+  product_id uuid,
+  product_name text,
+  unit text,
+  quantity_available numeric
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_operational_admin() THEN
+    RAISE EXCEPTION 'Akses hanya untuk Admin operasional.';
+  END IF;
 
-CREATE POLICY branch_direct_use_receipts_operational_admin_read
-ON public.branch_direct_use_receipts FOR SELECT TO authenticated
-USING (public.is_operational_admin());
+  RETURN QUERY
+  SELECT b.id,b.branch_name,p.id,p.product_name,p.unit,
+         COALESCE(SUM(GREATEST(
+           0,
+           ROUND(r.quantity_received * p.stock_conversion_factor,3)
+           - r.quantity_returned_base
+           - COALESCE(u.used_base,0)
+         )),0) / NULLIF(p.stock_conversion_factor,0) AS quantity_available
+  FROM public.branches b
+  CROSS JOIN public.products p
+  LEFT JOIN public.branch_direct_use_receipts r
+    ON r.branch_id=b.id AND r.product_id=p.id
+  LEFT JOIN LATERAL (
+    SELECT SUM(a.quantity_base) AS used_base
+    FROM public.branch_direct_use_allocations a
+    WHERE a.receipt_id=r.id
+  ) u ON true
+  WHERE p.inventory_mode='direct_use'
+    AND p.is_active=true
+  GROUP BY b.id,b.branch_name,p.id,p.product_name,p.unit,p.stock_conversion_factor
+  ORDER BY b.branch_name,p.product_name;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_admin_read_direct_use_stock() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_admin_read_direct_use_stock() TO authenticated;
 
 -- Read-only schedule feed with employee and branch labels; no schedule mutation.
 CREATE OR REPLACE FUNCTION public.akbms_admin_read_schedules(
