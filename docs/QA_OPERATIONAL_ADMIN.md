@@ -1,0 +1,71 @@
+# QA Plan — Operational Admin Role
+
+## Scope
+
+Validate the separate global `admin` role introduced by:
+- `20261216_01_add_operational_admin_role.sql`
+- `20261216_02_operational_admin_permissions.sql`
+
+These migrations have not been applied to production. Run this plan only in a disposable development Supabase project or isolated database branch with test accounts and test data.
+
+## Preconditions
+
+1. Create test identities for Owner, Admin Pusat, global Manager, local Manager, operational Admin, and regular Employee.
+2. Create at least two active outlets and one inactive outlet.
+3. Seed representative POS sales, daily sales, expenses, warehouse inventory, stock movements, transfers, schedules, and attendance records.
+4. Keep KTP documents, real employee personal data, and production transactions out of the test environment.
+
+## Role assignment
+
+- Owner assigns an operational Admin through `akbms_assign_employee(user_id, full_name, phone, NULL, 'admin')`.
+- Assignment by Admin Pusat, Manager, Employee, or the target user's own account must fail.
+- Assigning `admin` with a non-NULL branch ID must fail.
+- Existing employee and branch-manager assignment flows must continue to work.
+- Duplicate memberships and duplicate employee records must remain rejected.
+
+## Positive tests for operational Admin
+
+- Read branch directory, including active and inactive outlets.
+- Operate POS on every active outlet.
+- Read POS transactions and line items across all outlets.
+- Read daily sales, branch stock, warehouse stock, stock movements, and transfers across all outlets.
+- Read schedules and employee directory through the dedicated safe RPCs.
+- Read attendance through `akbms_admin_read_attendance`; verify the response contains no latitude, longitude, or photo storage path.
+- Submit an operational expense against any active outlet. Verify it is created by the Admin and starts in `pending` status.
+- Record warehouse stock movement with movement type `receipt` only.
+
+## Negative tests for operational Admin
+
+- POS transaction on an inactive outlet must fail.
+- Direct INSERT/UPDATE/DELETE against branch, employee, schedule, attendance, stock distribution, stock transfer, and inventory tables must fail.
+- Expense approval/rejection through `akbms_review_operational_expense` must fail.
+- Expense insertion with another user's `created_by`, non-pending status, prefilled approval fields, NULL branch, or inactive branch must fail.
+- Warehouse movement types `opening`, `adjustment_in`, and `adjustment_out` must fail.
+- Admin must not read `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
+- Admin must not create branches, assign users, edit employee records, change outlet placement, schedules, attendance, product prices, or approve expenses.
+
+## Regression tests for other roles
+
+- Owner retains existing full permissions.
+- Admin Pusat retains existing central-admin permissions and does not gain the operational Admin stock receipt path unless separately assigned the `admin` role.
+- Global and local Managers retain their current branch-management and stock permissions.
+- Employees retain assigned-outlet POS and attendance behavior only.
+- Existing historical memberships and records remain unchanged after enum/constraint migration.
+
+## Security checks
+
+- Confirm `is_operational_admin()` is not included in `is_global_admin()`, `is_global_manager()`, `can_manage_branch()`, or `is_branch_member()`.
+- Confirm only the two dedicated read RPCs expose employee directory and attendance data to Admin.
+- Confirm attendance RPC omits GPS coordinates and photo paths.
+- Confirm RPC EXECUTE is granted to `authenticated` and not `anon`/PUBLIC.
+- Confirm all newly added RLS policies are SELECT-only except the Admin expense INSERT policy.
+- Confirm no RLS policy grants Admin UPDATE, DELETE, or broad ALL access.
+
+## Release gate
+
+Do not apply these migrations to production until:
+1. The PR has been reviewed.
+2. The app's employee-role assignment UI and Admin navigation are updated to call these exact endpoints.
+3. The full positive, negative, and regression test matrix passes in a non-production Supabase environment.
+4. The migration order is confirmed: enum-only migration first, permissions migration second.
+5. A production backup and rollback plan are ready.
