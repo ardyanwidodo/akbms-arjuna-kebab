@@ -44,14 +44,14 @@ Deno.serve(async (req: Request) => {
     const authUserId = body?.auth_user_id;
     const branchId = body?.branch_id || null;
     const role = body?.role;
-    if (!employeeId || !authUserId || !["employee", "branch_manager", "admin"].includes(role)) {
+    if (!employeeId || !authUserId || !["employee", "branch_manager", "central_admin", "admin"].includes(role)) {
       return out({ error: "Pilih karyawan, akun aktif, dan peran yang valid." }, 400);
     }
-    if (role === "admin" && branchId !== null) {
+    if ((role === "admin" || role === "central_admin") && branchId !== null) {
       return out({ error: "Admin operasional memiliki akses global tanpa penempatan outlet." }, 400);
     }
-    if (role !== "admin" && !branchId) {
-      return out({ error: "Karyawan dan Manager Cabang harus ditempatkan pada outlet." }, 400);
+    if (role === "employee" && !branchId) {
+      return out({ error: "Karyawan harus ditempatkan pada outlet." }, 400);
     }
 
     const { data, error } = await admin.rpc("akbms_link_employee_account_atomic", {
