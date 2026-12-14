@@ -33,7 +33,7 @@ This change hardens employee/cashier check-in so the 100m outlet geofence cannot
 - Two active outlets already have coordinates, geofencing enabled, and a 100m radius.
 - One active outlet (ARJUNA TEST) has no coordinates and geofencing disabled. After this migration, employee/cashier attendance there will be rejected until Owner configures its location and enables geofencing.
 - The production attendance table currently has one row, so end-to-end payroll/attendance verification is not possible from existing production records.
-- Production has 1,925 schedule rows. There are 462 duplicate employee/outlet/date groups, each containing two identical shift-time rows. These duplicates were created within a three-second window on 2026-12-12 WIB, before the current duplicate-schedule guard was present. This PR does not delete or rewrite existing schedule rows.
+- Production has 1,925 schedule rows. There are 462 duplicate employee/outlet/date groups, each containing two identical shift-time rows. Their created_at timestamps fall within a three-second window on 2026-12-12 WIB, consistent with a repeated batch insertion. The current duplicate-schedule guard is present; this PR does not delete or rewrite existing schedule rows. This PR does not delete or rewrite existing schedule rows.
 
 ## Safety and rollout
 - The migration is transactional and changes only the two attendance functions.
