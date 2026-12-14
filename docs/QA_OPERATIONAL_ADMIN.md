@@ -28,7 +28,8 @@ These migrations have not been applied to production. Run this plan only in a di
 
 ## Positive tests for operational Admin
 
-- Read branch directory, including active and inactive outlets.
+- Read branch directory, including active and inactive outlets, through `akbms_admin_read_branches()`; verify the response contains no latitude, longitude, or geofence configuration.
+- Read only active POS outlets permitted for the current user through `akbms_list_pos_branches()`.
 - Read branch-specific sale prices required by POS; INSERT/UPDATE/DELETE of branch prices must fail.
 - Employee directory shows name, position, branch, and status only; it must not expose phone, email, KTP, or private notes.
 - Operate POS on every active outlet.
@@ -48,6 +49,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Expense insertion with another user's `created_by`, non-pending status, prefilled approval fields, NULL branch, or inactive branch must fail.
 - Warehouse movement types `opening`, `adjustment_in`, and `adjustment_out` must fail.
 - Warehouse receipt for a menu product must fail for operational Admin.
+- Direct SELECT from `branches` must not expose outlet coordinates or geofence configuration to Admin; branch lists must come only from the scoped RPCs.
 - Admin must not read `cash_sessions` / cash drawer reconciliation, `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
 - Admin must not create branches, assign users, edit employee records, change outlet placement, schedules, attendance, product prices, or approve expenses.
 
@@ -63,6 +65,7 @@ These migrations have not been applied to production. Run this plan only in a di
 
 - Confirm `is_operational_admin()` is not included in `is_global_admin()`, `is_global_manager()`, `can_manage_branch()`, or `is_branch_member()`.
 - Confirm dedicated read RPCs expose employee directory, attendance, schedules, and direct-use stock summaries to Admin.
+- Confirm branch-directory and POS-branch RPCs omit exact GPS coordinates and geofence configuration.
 - Confirm attendance RPC omits GPS coordinates and photo paths.
 - Confirm RPC EXECUTE is granted to `authenticated` and not `anon`/PUBLIC.
 - Confirm all newly added RLS policies are SELECT-only except the Admin expense INSERT policy.
