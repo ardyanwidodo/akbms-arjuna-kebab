@@ -36,6 +36,7 @@ button{border:0;border-radius:9px;background:#edf3ee;color:#176b43;padding:9px 1
  <section class="card"><h2>Jadwal kerja — baca saja</h2><div id="schedules" class="scroll"></div></section>
  <section class="card"><h2>Stok outlet — baca saja</h2><div id="branchStock" class="scroll"></div></section>
  <section class="card"><h2>Stok gudang — baca saja</h2><div id="warehouseStock" class="scroll"></div></section>
+ <section class="card"><h2>Stok bahan direct-use — baca saja</h2><div id="directUseStock" class="scroll"></div></section>
  <section class="card"><h2>Riwayat distribusi — baca saja</h2><div id="transfers" class="scroll"></div></section>
 </section>
 </main>
@@ -57,18 +58,19 @@ async function load(){
  const today=new Date(),from30=new Date(today);from30.setDate(today.getDate()-29);
  const fromSchedule=new Date(today);fromSchedule.setDate(today.getDate()-7);
  const toSchedule=new Date(today);toSchedule.setDate(today.getDate()+30);
- const [br,em,at,sc,bi,wi,pr,tr]=await Promise.all([
+ const [br,em,at,sc,bi,wi,du,pr,tr]=await Promise.all([
   sb.from('branches').select('id,branch_name,branch_code,address,is_active').order('branch_name'),
   sb.rpc('akbms_admin_read_employee_directory'),
   sb.rpc('akbms_admin_read_attendance',{p_from:localDate(from30),p_to:localDate(today)}),
   sb.rpc('akbms_admin_read_schedules',{p_from:localDate(fromSchedule),p_to:localDate(toSchedule)}),
   sb.from('branch_inventory').select('branch_id,product_id,quantity'),
   sb.from('warehouse_inventory').select('product_id,quantity'),
+  sb.rpc('akbms_admin_read_direct_use_stock'),
   sb.from('products').select('id,product_name,unit').eq('is_active',true),
   sb.from('stock_transfers').select('id,branch_id,transfer_date,status,issued_at,returned_at,dispatch_notes,return_notes').order('issued_at',{ascending:false}).limit(200)
  ]);
- for(const x of [br,em,at,sc,bi,wi,pr,tr])if(x.error)throw x.error;
- const branches=br.data||[],employees=em.data||[],attendance=at.data||[],schedules=sc.data||[],branchInv=bi.data||[],warehouse=wi.data||[],products=pr.data||[],transfers=tr.data||[];
+ for(const x of [br,em,at,sc,bi,wi,du,pr,tr])if(x.error)throw x.error;
+ const branches=br.data||[],employees=em.data||[],attendance=at.data||[],schedules=sc.data||[],branchInv=bi.data||[],warehouse=wi.data||[],directUse=du.data||[],products=pr.data||[],transfers=tr.data||[];
  const bm=new Map(branches.map(x=>[x.id,x.branch_name])),pm=new Map(products.map(x=>[x.id,x]));
  $('branchCount').textContent=branches.length;$('employeeCount').textContent=employees.length;$('attendanceCount').textContent=attendance.length;
  $('branches').innerHTML=table(branches.map(x=>'<tr><td>'+esc(x.branch_code)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.address)+'</td><td>'+(x.is_active?'Aktif':'Nonaktif')+'</td></tr>'),['Kode','Outlet','Alamat','Status']);
@@ -77,6 +79,7 @@ async function load(){
  $('schedules').innerHTML=table(schedules.map(x=>'<tr><td>'+esc(x.employee_name)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.work_date)+'</td><td>'+esc(String(x.start_time).slice(0,5))+'–'+esc(String(x.end_time).slice(0,5))+'</td><td>'+esc(x.notes)+'</td></tr>'),['Karyawan','Outlet','Tanggal','Jam','Catatan']);
  $('branchStock').innerHTML=table(branchInv.map(x=>'<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(pm.get(x.product_id)?.product_name||x.product_id)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(pm.get(x.product_id)?.unit)+'</td></tr>'),['Outlet','Produk','Jumlah','Satuan']);
  $('warehouseStock').innerHTML=table(warehouse.map(x=>'<tr><td>'+esc(pm.get(x.product_id)?.product_name||x.product_id)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(pm.get(x.product_id)?.unit)+'</td></tr>'),['Produk','Jumlah','Satuan']);
+ $('directUseStock').innerHTML=table(directUse.map(x=>'<tr><td>'+esc(x.branch_name)+'</td><td>'+esc(x.product_name)+'</td><td>'+esc(x.quantity_available)+'</td><td>'+esc(x.unit)+'</td></tr>'),['Outlet','Produk','Jumlah tersedia','Satuan']);
  $('transfers').innerHTML=table(transfers.map(x=>'<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(x.transfer_date)+'</td><td>'+esc(x.status)+'</td><td>'+dateStr(x.issued_at)+'</td><td>'+dateStr(x.returned_at)+'</td><td>'+esc(x.dispatch_notes||x.return_notes)+'</td></tr>'),['Outlet','Tanggal','Status','Dikirim','Dikembalikan','Catatan']);
  $('app').hidden=false;status('Data berhasil dimuat. Semua bagian di halaman ini hanya untuk melihat data.');
 }
