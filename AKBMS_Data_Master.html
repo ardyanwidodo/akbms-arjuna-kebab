@@ -53,8 +53,8 @@ main{max-width:1050px;margin:auto;padding:22px 16px 60px}h1{font-size:24px;margi
   <div class="field"><label>Email</label><div id="detailEmail">—</div></div>
  </div><div class="actions" id="accountActions"></div><div id="ktpActions" class="muted"></div></div>
  <div class="panel"><h2>Peran yang Diberikan</h2>
-  <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Kasir / Karyawan</option><option value="branch_manager">Manager</option><option value="central_admin">Admin Pusat</option></select></div>
-  <div class="field" style="margin-top:12px"><label>Outlet penempatan</label><select id="detailBranch"><option value="">Pilih outlet</option></select></div>
+  <div class="field"><label>Peran</label><select id="detailRole"><option value="employee">Kasir / Karyawan</option><option value="branch_manager">Manager</option><option value="central_admin">Admin Pusat</option><option value="admin">Admin operasional (semua outlet)</option></select></div>
+  <div class="field" id="detailBranchWrap" style="margin-top:12px"><label>Outlet penempatan</label><select id="detailBranch"><option value="">Pilih outlet</option></select></div>
   <div class="actions"><button type="button" id="saveStaffAssignment">Simpan Penugasan</button></div>
  </div>
  <div class="actions"><button type="button" class="secondary" id="editStaffDetail">Edit Data Staf</button></div>
@@ -156,7 +156,7 @@ async function openStaffDetail(r){
     const connect=document.createElement('button');connect.type='button';connect.textContent='Hubungkan akun';connect.disabled=true;sel.addEventListener('change',()=>connect.disabled=!sel.value);
     connect.addEventListener('click',async()=>{
      connect.disabled=true;connect.textContent='Menghubungkan…';
-     const branchId=$('detailBranch').value||null;if(!branchId&&$('detailRole').value==='employee'){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
+     const branchId=['admin','central_admin'].includes($('detailRole').value)?null:($('detailBranch').value||null);if(!branchId&&$('detailRole').value==='employee'){show('Pilih outlet penempatan terlebih dahulu.',true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      const {data:linked,error:linkError}=await sb.functions.invoke('akbms-link-employee-account',{body:{employee_id:r.id,auth_user_id:sel.value,branch_id:branchId,role:$('detailRole').value}});
      if(linkError||linked?.error){show('Gagal menghubungkan akun: '+(linked?.error||linkError?.message||'Kesalahan tidak diketahui'),true);connect.disabled=false;connect.textContent='Hubungkan akun';return;}
      show('Akun AKBMS berhasil dihubungkan.');await load();const fresh=employeeRows.find(x=>x.id===r.id);if(fresh)await openStaffDetail(fresh);
