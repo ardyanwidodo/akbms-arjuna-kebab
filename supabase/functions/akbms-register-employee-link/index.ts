@@ -56,7 +56,20 @@ Deno.serve(async (req: Request) => {
     p_invitation_id: invitationId, p_claim_id: claimId, p_auth_user_id: created.user.id
   });
   if (finalizeError || !finalized) {
-    await admin.auth.admin.deleteUser(created.user.id);
+    // Roll back the newly-created Auth user. If deletion itself fails, retain
+    // the claim and return an explicit recovery message rather than releasing
+    // the invitation and inviting a second registration attempt.
+    const { error: deleteError } = await admin.auth.admin.deleteUser(created.user.id);
+    if (deleteError) {
+      console.error("Employee invitation rollback failed; Auth user requires admin review.", {
+        userId: created.user.id,
+        invitationId,
+        deleteError: deleteError.message
+      });
+      return json({
+        error: "Akun berhasil dibuat tetapi belum tertaut ke undangan. Jangan ulangi pendaftaran; hubungi Owner untuk pemulihan akun."
+      }, 500);
+    }
     await admin.rpc("akbms_release_employee_invitation_claim", { p_invitation_id: invitationId, p_claim_id: claimId });
     return json({ error: "Akun belum dapat ditautkan ke undangan. Silakan coba lagi atau hubungi Owner." }, 500);
   }
