@@ -209,9 +209,7 @@ CREATE POLICY branch_inventory_operational_admin_read
 ON public.branch_inventory FOR SELECT TO authenticated
 USING (public.is_operational_admin());
 
-CREATE POLICY branch_prices_operational_admin_read
-ON public.branch_product_prices FOR SELECT TO authenticated
-USING (public.is_operational_admin());
+-- Branch-specific pricing is not part of the operational Admin read scope.
 
 -- Cash sessions are intentionally excluded: operational Admin may use POS,
 -- but does not receive broad visibility into cash drawer reconciliation.
