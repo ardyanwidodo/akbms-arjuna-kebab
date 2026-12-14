@@ -19,6 +19,13 @@ as $function$
   )
   and (
     public.is_global_admin()
+    or exists (
+      select 1
+      from public.branch_memberships admin_membership
+      where admin_membership.user_id = auth.uid()
+        and admin_membership.branch_id is null
+        and admin_membership.role::text = 'admin'
+    )
     or public.can_manage_branch(target_branch)
     or exists (
       select 1
