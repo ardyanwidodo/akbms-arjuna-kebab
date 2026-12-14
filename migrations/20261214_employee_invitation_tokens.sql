@@ -28,6 +28,19 @@ as $$
   );
 $$;
 
+create or replace function public.akbms_employee_email_exists(p_email text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $
+  select exists (
+    select 1 from public.employee_records
+    where lower(trim(email)) = lower(trim(p_email))
+  );
+$;
+
 create or replace function public.akbms_claim_employee_invitation_token(
   p_email text, p_token_hash text, p_claim_id uuid
 )
@@ -95,10 +108,12 @@ end;
 $$;
 
 revoke all on function public.akbms_auth_email_exists(text) from public, anon, authenticated;
+revoke all on function public.akbms_employee_email_exists(text) from public, anon, authenticated;
 revoke all on function public.akbms_claim_employee_invitation_token(text,text,uuid) from public, anon, authenticated;
 revoke all on function public.akbms_finalize_employee_invitation_token(uuid,uuid,uuid) from public, anon, authenticated;
 revoke all on function public.akbms_release_employee_invitation_claim(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.akbms_auth_email_exists(text) to service_role;
+grant execute on function public.akbms_employee_email_exists(text) to service_role;
 grant execute on function public.akbms_claim_employee_invitation_token(text,text,uuid) to service_role;
 grant execute on function public.akbms_finalize_employee_invitation_token(uuid,uuid,uuid) to service_role;
 grant execute on function public.akbms_release_employee_invitation_claim(uuid,uuid) to service_role;
