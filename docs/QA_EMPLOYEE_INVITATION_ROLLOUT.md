@@ -31,6 +31,7 @@ This change is staged in PR #18. Do not deploy to production until the checklist
 - Existing AKBMS member cannot use the registration flow to create another employee record.
 - KTP upload to another user's UUID folder, wrong bucket, unsupported MIME type, or file larger than 5 MB is rejected.
 - Simultaneous attempts to claim the same invitation do not create two users.
+- Service-only invitation RPCs (`akbms_auth_email_exists`, `akbms_employee_email_exists`, claim, finalize, release) cannot be executed by `anon` or `authenticated`; Edge Functions using `service_role` can execute them.
 
 ## Production rollout gates
 - Review SQL and Edge Function logs in development.
