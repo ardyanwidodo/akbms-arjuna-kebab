@@ -73,6 +73,15 @@ async function load(){
  for(const x of [br,em,at,sc,bi,wi,du,pr,tr])if(x.error)throw x.error;
  const branches=br.data||[],employees=em.data||[],attendance=at.data||[],schedules=sc.data||[],branchInv=bi.data||[],warehouse=wi.data||[],directUse=du.data||[],products=pr.data||[],transfers=tr.data||[];
  const bm=new Map(branches.map(x=>[x.id,x.branch_name])),pm=new Map(products.map(x=>[x.id,x]));
+ const transferIds=transfers.map(x=>x.id);
+ let transferItems=[];
+ if(transferIds.length){
+  const ti=await sb.from('stock_transfer_items').select('transfer_id,product_id,quantity_sent,quantity_returned').in('transfer_id',transferIds);
+  if(ti.error)throw ti.error;
+  transferItems=ti.data||[];
+ }
+ const itemsByTransfer=new Map();
+ transferItems.forEach(x=>{const a=itemsByTransfer.get(x.transfer_id)||[];a.push(x);itemsByTransfer.set(x.transfer_id,a)});
  $('receiptProduct').innerHTML=products.filter(x=>x.product_type==='ingredient').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.product_name)+' ('+esc(x.unit)+')</option>').join('');
  $('branchCount').textContent=branches.length;$('employeeCount').textContent=employees.length;$('attendanceCount').textContent=attendance.length;
  $('branches').innerHTML=table(branches.map(x=>'<tr><td>'+esc(x.branch_code)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.address)+'</td><td>'+(x.is_active?'Aktif':'Nonaktif')+'</td></tr>'),['Kode','Outlet','Alamat','Status']);
@@ -82,7 +91,10 @@ async function load(){
  $('branchStock').innerHTML=table(branchInv.map(x=>'<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(pm.get(x.product_id)?.product_name||x.product_id)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(pm.get(x.product_id)?.unit)+'</td></tr>'),['Outlet','Produk','Jumlah','Satuan']);
  $('warehouseStock').innerHTML=table(warehouse.map(x=>'<tr><td>'+esc(pm.get(x.product_id)?.product_name||x.product_id)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(pm.get(x.product_id)?.unit)+'</td></tr>'),['Produk','Jumlah','Satuan']);
  $('directUseStock').innerHTML=table(directUse.map(x=>'<tr><td>'+esc(x.branch_name)+'</td><td>'+esc(x.product_name)+'</td><td>'+esc(x.quantity_available)+'</td><td>'+esc(x.unit)+'</td></tr>'),['Outlet','Produk','Jumlah tersedia','Satuan']);
- $('transfers').innerHTML=table(transfers.map(x=>'<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(x.transfer_date)+'</td><td>'+esc(x.status)+'</td><td>'+dateStr(x.issued_at)+'</td><td>'+dateStr(x.returned_at)+'</td><td>'+esc(x.dispatch_notes||x.return_notes)+'</td></tr>'),['Outlet','Tanggal','Status','Dikirim','Dikembalikan','Catatan']);
+ $('transfers').innerHTML=table(transfers.map(x=>{
+  const detail=(itemsByTransfer.get(x.id)||[]).map(it=>(pm.get(it.product_id)?.product_name||'Produk')+': '+it.quantity_sent+' dikirim / '+it.quantity_returned+' kembali').join('; ');
+  return '<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(x.transfer_date)+'</td><td>'+esc(x.status)+'</td><td>'+dateStr(x.issued_at)+'</td><td>'+dateStr(x.returned_at)+'</td><td>'+esc(detail||'—')+'</td><td>'+esc(x.dispatch_notes||x.return_notes)+'</td></tr>';
+ }),['Outlet','Tanggal','Status','Dikirim','Dikembalikan','Rincian barang','Catatan']);
  $('app').hidden=false;status('Data berhasil dimuat. Semua bagian di halaman ini hanya untuk melihat data.');
 }
 async function init(){sb=window.supabase.createClient(URL,KEY);await load()}
