@@ -327,8 +327,8 @@ END;
 $function$;
 
 CREATE OR REPLACE FUNCTION public.akbms_admin_read_attendance(
-  p_from date DEFAULT (current_date - 30),
-  p_to date DEFAULT current_date
+  p_from date DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date - 30),
+  p_to date DEFAULT (now() AT TIME ZONE 'Asia/Jakarta')::date
 )
 RETURNS TABLE(
   attendance_id uuid,
@@ -362,8 +362,8 @@ BEGIN
   LEFT JOIN public.profiles pr ON pr.id=ar.employee_user_id
   LEFT JOIN public.employee_records er ON er.auth_user_id=ar.employee_user_id
   LEFT JOIN public.branches b ON b.id=ar.branch_id
-  WHERE ar.recorded_at >= p_from::timestamptz
-    AND ar.recorded_at < (p_to + 1)::timestamptz
+  WHERE ar.recorded_at >= (p_from::timestamp AT TIME ZONE 'Asia/Jakarta')
+    AND ar.recorded_at < ((p_to + 1)::timestamp AT TIME ZONE 'Asia/Jakarta')
   ORDER BY ar.recorded_at DESC;
 END;
 $function$;
@@ -503,8 +503,8 @@ GRANT EXECUTE ON FUNCTION public.akbms_admin_read_direct_use_stock() TO authenti
 
 -- Read-only schedule feed with employee and branch labels; no schedule mutation.
 CREATE OR REPLACE FUNCTION public.akbms_admin_read_schedules(
-  p_from date DEFAULT (current_date - 7),
-  p_to date DEFAULT (current_date + 30)
+  p_from date DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date - 7),
+  p_to date DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date + 30)
 )
 RETURNS TABLE(
   schedule_id uuid,
