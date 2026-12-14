@@ -46,7 +46,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Expense insertion with another user's `created_by`, non-pending status, prefilled approval fields, NULL branch, or inactive branch must fail.
 - Warehouse movement types `opening`, `adjustment_in`, and `adjustment_out` must fail.
 - Warehouse receipt for a menu product must fail for operational Admin.
-- Admin must not read `cash_sessions` / cash drawer reconciliation, `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
+- Admin must not read `cash_sessions` / cash drawer reconciliation, branch-specific pricing, `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
 - Admin must not create branches, assign users, edit employee records, change outlet placement, schedules, attendance, product prices, or approve expenses.
 
 ## Regression tests for other roles
@@ -64,7 +64,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Confirm attendance RPC omits GPS coordinates and photo paths.
 - Confirm RPC EXECUTE is granted to `authenticated` and not `anon`/PUBLIC.
 - Confirm all newly added RLS policies are SELECT-only except the Admin expense INSERT policy.
-- Confirm no RLS policy grants Admin SELECT on `cash_sessions`, or UPDATE, DELETE, or broad ALL access.
+- Confirm no RLS policy grants Admin SELECT on `cash_sessions` or `branch_product_prices`, or UPDATE, DELETE, or broad ALL access.
 
 ## Release gate
 
