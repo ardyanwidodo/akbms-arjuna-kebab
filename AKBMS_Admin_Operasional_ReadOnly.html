@@ -54,9 +54,9 @@ function status(t,e){$('msg').textContent=t;$('msg').className='msg'+(e?' err':'
 async function load(){
  status('Memuat data lintas outlet…');
  const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Silakan login terlebih dahulu.');
- const {data:roles,error:roleError}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
+ const {data:isAdmin,error:roleError}=await sb.rpc('is_operational_admin');
  if(roleError)throw roleError;
- if(!(roles||[]).some(x=>x.role==='admin'&&x.branch_id===null))throw Error('Halaman ini khusus Admin operasional.');
+ if(isAdmin!==true)throw Error('Halaman ini khusus Admin operasional aktif.');
  const today=jakartaToday(),from30=new Date(today);from30.setUTCDate(today.getUTCDate()-29);
  const fromSchedule=new Date(today);fromSchedule.setUTCDate(today.getUTCDate()-7);
  const toSchedule=new Date(today);toSchedule.setUTCDate(today.getUTCDate()+30);
