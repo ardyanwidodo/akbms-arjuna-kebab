@@ -25,6 +25,8 @@ This change is staged in PR #18. Do not deploy to production until the checklist
 ## Negative tests
 - Wrong email, altered token, expired token, and already-used token are rejected.
 - Existing Auth user email is rejected by link creation; no existing account/password/role is changed.
+- Email already present on an `employee_records` row is rejected at link creation; Owner must use Data Master to link the new Auth account to the existing employee record.
+- If an employee record with the same email is created after the invitation, onboarding must reject the duplicate instead of inserting a second employee record.
 - Authenticated user with no pending invitation cannot call onboarding successfully.
 - Existing AKBMS member cannot use the registration flow to create another employee record.
 - KTP upload to another user's UUID folder, wrong bucket, unsupported MIME type, or file larger than 5 MB is rejected.
