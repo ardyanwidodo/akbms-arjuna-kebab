@@ -811,4 +811,22 @@ $function$;
 REVOKE ALL ON FUNCTION public.akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text) TO service_role;
 
+
+-- The UI reads transaction headers directly for POS history and reporting.
+-- RLS policies above remain the row-level boundary; table SELECT privileges
+-- must also be present or PostgREST returns permission denied before RLS.
+REVOKE SELECT ON TABLE
+  public.pos_transactions,
+  public.pos_transaction_items,
+  public.pos_transaction_item_addons,
+  public.pos_transaction_ingredient_usage
+FROM PUBLIC, anon;
+
+GRANT SELECT ON TABLE
+  public.pos_transactions,
+  public.pos_transaction_items,
+  public.pos_transaction_item_addons,
+  public.pos_transaction_ingredient_usage
+TO authenticated;
+
 COMMIT;
