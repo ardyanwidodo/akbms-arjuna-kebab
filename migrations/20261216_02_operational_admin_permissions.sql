@@ -248,6 +248,19 @@ REVOKE ALL ON FUNCTION public.akbms_admin_read_branches() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.akbms_list_pos_branches() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.akbms_admin_read_branches() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.akbms_list_pos_branches() TO authenticated;
+ 
+-- Prevent legacy/multiple memberships from reopening direct branch reads to
+-- operational Admin. Owners and central admins retain their existing access.
+DROP POLICY IF EXISTS branch_read ON public.branches;
+CREATE POLICY branch_read
+ON public.branches FOR SELECT TO authenticated
+USING (
+  public.is_global_admin()
+  OR (
+    NOT public.is_operational_admin()
+    AND public.is_branch_member(id)
+  )
+);
 
 CREATE POLICY branch_inventory_operational_admin_read
 ON public.branch_inventory FOR SELECT TO authenticated
