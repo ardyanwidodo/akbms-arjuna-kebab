@@ -25,7 +25,7 @@ const {data:{session}}=await sb.auth.getSession();if(!session){$('login').classL
 const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);if(me){$('login').classList.remove('hidden');return}
 const roles=m||[];const admin=roles.some(x=>x.role==='central_admin'&&!x.branch_id);const operationalAdmin=roles.some(x=>x.role==='admin'&&!x.branch_id);const owner=roles.some(x=>x.role==='owner'&&!x.branch_id);const manager=roles.some(x=>x.role==='branch_manager'&&!x.branch_id);
 window.__akbmsUserId=session.user.id;if(!admin&&!operationalAdmin&&!owner&&!manager){$('login').classList.remove('hidden');return}
-const {data:b,error}=await sb.rpc('akbms_list_pos_branches');if(error){$('login').classList.remove('hidden');return}
+const {data:b,error}=operationalAdmin?await sb.rpc('akbms_admin_read_branches'):await sb.rpc('akbms_list_pos_branches');if(error){$('login').classList.remove('hidden');return}
 branches=b||[];
 $('branch').innerHTML='<option value="all">Semua outlet</option>'+branches.map(x=>'<option value="'+x.id+'">'+esc(x.branch_name)+' ('+esc(x.branch_code)+')</option>').join('');
 $('expenseBranch').innerHTML=branches.map(x=>'<option value="'+x.id+'">'+esc(x.branch_name)+'</option>').join('');const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);$('from').value=start.toLocaleDateString('en-CA');$('to').value=now.toLocaleDateString('en-CA');$('expenseDate').value=$('to').value;$('app').classList.remove('hidden');await load();}
