@@ -547,3 +547,181 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.akbms_admin_read_schedules(date,date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.akbms_admin_read_schedules(date,date) TO authenticated;
+
+-- Preserve existing-account assignment flows while allowing Owner to assign
+-- the new global operational Admin role to an already linked employee.
+CREATE OR REPLACE FUNCTION public.akbms_apply_employee_assignment(
+  p_actor_user_id uuid,
+  p_employee_id uuid,
+  p_branch_id uuid,
+  p_role text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, pg_temp
+AS $function$
+DECLARE
+  v_employee public.employee_records%rowtype;
+  v_is_owner boolean;
+  v_is_global_manager boolean;
+  v_is_branch_manager boolean;
+BEGIN
+  IF p_actor_user_id IS NULL OR p_employee_id IS NULL THEN
+    RAISE EXCEPTION 'Akun pemohon dan karyawan wajib diisi.';
+  END IF;
+  IF p_role NOT IN ('employee','branch_manager','central_admin','admin') THEN
+    RAISE EXCEPTION 'Peran tidak valid.';
+  END IF;
+  IF p_role='employee' AND p_branch_id IS NULL THEN
+    RAISE EXCEPTION 'Kasir/Karyawan wajib ditempatkan pada satu outlet.';
+  END IF;
+  IF p_role IN ('central_admin','admin') AND p_branch_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Admin global tidak ditempatkan pada satu outlet.';
+  END IF;
+  IF p_branch_id IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM public.branches WHERE id=p_branch_id AND is_active=true
+  ) THEN
+    RAISE EXCEPTION 'Outlet tidak ditemukan atau tidak aktif.';
+  END IF;
+
+  SELECT EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=p_actor_user_id AND role='owner' AND branch_id IS NULL
+  ) INTO v_is_owner;
+  SELECT EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=p_actor_user_id AND role='branch_manager' AND branch_id IS NULL
+  ) INTO v_is_global_manager;
+  SELECT EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=p_actor_user_id AND role='branch_manager' AND branch_id=p_branch_id
+  ) INTO v_is_branch_manager;
+
+  IF NOT v_is_owner AND NOT v_is_global_manager AND NOT v_is_branch_manager THEN
+    RAISE EXCEPTION 'Hanya Owner atau Manager pada outlet terkait yang dapat mengubah penugasan.';
+  END IF;
+  IF p_role IN ('branch_manager','central_admin','admin') AND NOT v_is_owner THEN
+    RAISE EXCEPTION 'Hanya Owner yang dapat menetapkan Manager, Admin Pusat, atau Admin operasional.';
+  END IF;
+
+  SELECT * INTO v_employee
+  FROM public.employee_records
+  WHERE id=p_employee_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Data karyawan tidak ditemukan.'; END IF;
+  IF v_employee.employment_status<>'active' THEN
+    RAISE EXCEPTION 'Penugasan hanya dapat diubah untuk karyawan aktif.';
+  END IF;
+  IF v_employee.auth_user_id IS NULL THEN
+    RAISE EXCEPTION 'Akun karyawan belum terhubung.';
+  END IF;
+  IF EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=v_employee.auth_user_id AND role='owner'
+  ) THEN
+    RAISE EXCEPTION 'Akun Owner tidak dapat diubah melalui penugasan karyawan.';
+  END IF;
+
+  DELETE FROM public.branch_memberships
+  WHERE user_id=v_employee.auth_user_id
+    AND role IN ('employee','branch_manager','central_admin','admin');
+
+  INSERT INTO public.branch_memberships(user_id,branch_id,role)
+  VALUES(v_employee.auth_user_id,p_branch_id,p_role::public.akbms_role);
+
+  UPDATE public.employee_records
+  SET branch_id=p_branch_id,updated_at=now()
+  WHERE id=p_employee_id;
+
+  RETURN jsonb_build_object('success',true,'branch_id',p_branch_id,'role',p_role);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_apply_employee_assignment(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.akbms_apply_employee_assignment(uuid,uuid,uuid,text) TO service_role;
+
+-- Allow Owner to link an existing, unassigned Auth account directly to the
+-- global operational Admin role. Existing employee/manager linking is preserved.
+CREATE OR REPLACE FUNCTION public.akbms_link_employee_account_atomic(
+  p_actor_user_id uuid,
+  p_employee_id uuid,
+  p_auth_user_id uuid,
+  p_branch_id uuid,
+  p_role text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, pg_temp
+AS $function$
+DECLARE
+  v_employee public.employee_records%rowtype;
+  v_email text;
+BEGIN
+  IF p_actor_user_id IS NULL OR p_employee_id IS NULL OR p_auth_user_id IS NULL THEN
+    RAISE EXCEPTION 'Owner, data karyawan, dan akun login wajib diisi.';
+  END IF;
+  IF NOT EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=p_actor_user_id AND role='owner' AND branch_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'Hanya Owner yang dapat menghubungkan akun karyawan.';
+  END IF;
+  IF p_role NOT IN ('employee','branch_manager','admin') THEN
+    RAISE EXCEPTION 'Peran pengaitan akun tidak valid.';
+  END IF;
+  IF p_role='admin' AND p_branch_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Admin operasional memiliki akses global dan tidak ditempatkan pada satu outlet.';
+  END IF;
+  IF p_role<>'admin' AND p_branch_id IS NULL THEN
+    RAISE EXCEPTION 'Karyawan dan Manager Cabang harus ditempatkan pada outlet.';
+  END IF;
+  IF p_branch_id IS NOT NULL AND NOT EXISTS(
+    SELECT 1 FROM public.branches WHERE id=p_branch_id AND is_active=true
+  ) THEN
+    RAISE EXCEPTION 'Outlet tidak ditemukan atau tidak aktif.';
+  END IF;
+
+  SELECT lower(email) INTO v_email
+  FROM auth.users
+  WHERE id=p_auth_user_id AND email_confirmed_at IS NOT NULL;
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Akun belum memiliki email terverifikasi.';
+  END IF;
+
+  SELECT * INTO v_employee
+  FROM public.employee_records
+  WHERE id=p_employee_id
+  FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Karyawan tidak ditemukan.'; END IF;
+  IF v_employee.employment_status<>'active' THEN
+    RAISE EXCEPTION 'Hanya karyawan aktif yang dapat dihubungkan.';
+  END IF;
+  IF v_employee.auth_user_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Karyawan sudah terhubung dengan akun login.';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.employee_records WHERE auth_user_id=p_auth_user_id) THEN
+    RAISE EXCEPTION 'Akun ini sudah terhubung dengan data karyawan lain.';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.branch_memberships WHERE user_id=p_auth_user_id) THEN
+    RAISE EXCEPTION 'Akun ini sudah memiliki penugasan akses.';
+  END IF;
+
+  INSERT INTO public.profiles(id,full_name)
+  VALUES(p_auth_user_id,v_employee.full_name)
+  ON CONFLICT(id) DO UPDATE SET full_name=EXCLUDED.full_name;
+
+  INSERT INTO public.branch_memberships(user_id,branch_id,role)
+  VALUES(p_auth_user_id,p_branch_id,p_role::public.akbms_role);
+
+  UPDATE public.employee_records
+  SET auth_user_id=p_auth_user_id,email=v_email,branch_id=p_branch_id,updated_at=now()
+  WHERE id=p_employee_id;
+
+  RETURN jsonb_build_object('success',true,'email',v_email,'role',p_role,'branch_id',p_branch_id);
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text) TO service_role;
