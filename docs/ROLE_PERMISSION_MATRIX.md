@@ -40,7 +40,7 @@ Global scope does not mean global administrative authority. Implement Admin as a
 5. `akbms_review_operational_expense` checks `can_manage_branch` and only reviews pending records. This keeps approval separate from expense submission.
 6. `akbms_get_financial_report` currently authorizes Owner and Manager, not `central_admin` or operational Admin.
 7. `akbms_admin_read_overview` is Owner/Admin Pusat only and returns broad operational information. It must not be granted to operational Admin because its payload includes personal employee data and exact attendance coordinates.
-8. `can_operate_pos_branch` currently authorizes global admins, branch managers, and employees. The inactive-branch guard is proposed separately in PR #20. Admin POS authorization should be explicit and should still reject inactive outlets.
+8. `can_operate_pos_branch` currently authorizes global admins, branch managers, and employees. PR #20 adds the inactive-branch guard; PR #23's Admin-aware replacement also retains the active-branch check and adds the separate operational Admin role.
 9. The existing `products_read_authenticated` policy uses `USING (true)`, but column-level grants do not include `SELECT` on `products.cost_price` for `authenticated`. A read-only grant audit confirmed cost price is not directly selectable by signed-in users; no change is needed for this item.
 
 ## Implementation safeguards
@@ -52,6 +52,8 @@ Global scope does not mean global administrative authority. Implement Admin as a
 - Do not grant operational Admin employee-management, schedule-management, attendance-write, outlet-management, stock-adjustment, or stock-distribution capabilities.
 - Review direct table grants, RLS policies, RPC EXECUTE grants, frontend navigation, and Edge Functions together. Hiding a menu item is not authorization.
 - Attendance and schedule date filters use WIB (`Asia/Jakarta`). The safe Admin read RPCs omit exact GPS coordinates and photo paths.
+- Admin branch lists use a safe RPC that omits latitude, longitude, and geofence settings. The `branch_read` RLS policy also explicitly excludes operational Admin from direct branch-table reads, including accounts with a legacy/extra branch membership.
+- Employee invitation creation and onboarding reject email addresses already present in `employee_records` to avoid duplicate employee rows; Owner should link existing records through Data Master.
 - Preserve existing memberships and records when adding the role. Test every role against active and inactive outlets before rollout.
 
 ## Release status
