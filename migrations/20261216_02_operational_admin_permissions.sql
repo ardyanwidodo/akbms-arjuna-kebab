@@ -26,6 +26,9 @@ AS $function$
   SELECT EXISTS (
     SELECT 1
     FROM public.branch_memberships bm
+    JOIN public.employee_records er
+      ON er.auth_user_id = bm.user_id
+     AND er.employment_status = 'active'
     WHERE bm.user_id = auth.uid()
       AND bm.branch_id IS NULL
       AND bm.role = 'admin'::public.akbms_role
