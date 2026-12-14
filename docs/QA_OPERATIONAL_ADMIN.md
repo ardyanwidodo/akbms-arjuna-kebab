@@ -23,7 +23,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Assignment by Admin Pusat, Manager, Employee, or the target user's own account must fail.
 - A Manager must not promote, demote, or otherwise change an existing Admin Pusat or operational Admin account.
 - Assigning `admin` with a non-NULL branch ID must fail.
-- Existing employee and branch-manager assignment flows must continue to work, including global Manager (`branch_manager` with `branch_id = NULL`) account linking.
+- Existing employee, Admin Pusat, and branch-manager assignment flows must continue to work, including global Manager (`branch_manager` with `branch_id = NULL`) account linking.
 - Duplicate memberships and duplicate employee records must remain rejected.
 
 ## Positive tests for operational Admin
