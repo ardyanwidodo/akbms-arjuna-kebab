@@ -49,12 +49,10 @@ Deno.serve(async (req: Request) => {
   if (phone.length < 8 || phone.length > 30) return json({ error: "Nomor WhatsApp tidak valid." }, 400);
   if (invitedName.length < 2 || invitedName.length > 120) return json({ error: "Nama calon karyawan tidak valid." }, 400);
 
-  const { data: existingEmployee, error: employeeLookupError } = await admin
-    .from("employee_records")
-    .select("id")
-    .ilike("email", email)
-    .limit(1)
-    .maybeSingle();
+  const { data: existingEmployee, error: employeeLookupError } = await admin.rpc(
+    "akbms_employee_email_exists",
+    { p_email: email }
+  );
   if (employeeLookupError) return json({ error: "Gagal memeriksa data karyawan yang sudah ada." }, 500);
   if (existingEmployee) {
     return json({
