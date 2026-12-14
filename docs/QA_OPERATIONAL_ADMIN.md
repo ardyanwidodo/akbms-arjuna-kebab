@@ -33,7 +33,8 @@ These migrations have not been applied to production. Run this plan only in a di
 - Read POS transactions and line items across all outlets.
 - Read daily sales, branch stock, warehouse stock, stock movements, and transfers across all outlets.
 - Read schedules and employee directory through the dedicated safe RPCs.
-- Read attendance through `akbms_admin_read_attendance`; verify the response contains no latitude, longitude, or photo storage path.
+- Read attendance through `akbms_admin_read_attendance`; verify the response contains no latitude, longitude, or photo storage path, and that date boundaries are interpreted in WIB (`Asia/Jakarta`).
+- Verify schedule and attendance date ranges behave correctly around midnight UTC / early morning WIB.
 - Submit an operational expense against any active outlet. Verify it is created by the Admin and starts in `pending` status.
 - Record warehouse stock movement with movement type `receipt` only.
 
