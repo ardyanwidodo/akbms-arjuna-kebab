@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pantauan Operasional Admin • AKBMS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#20251f;background:#f4f6f2}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:1180px;margin:auto;padding:18px}
+header,.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:22px;margin:6px 0}h2{font-size:15px;margin:0 0 12px}.muted{color:#6d776f;font-size:12px;line-height:1.5}
+a{color:#176b43;text-decoration:none;font-weight:700}.pill{display:inline-block;background:#e4f5e9;color:#176b43;padding:5px 10px;border-radius:20px;font-size:11px;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.card{background:#fff;border:1px solid #e1e7df;border-radius:13px;padding:14px;margin:12px 0}
+.metric{font-size:27px;font-weight:800;margin-top:5px}.metric-label{font-size:12px;color:#6d776f}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #edf0ec;font-size:12px}th{color:#718076}
+ .msg{padding:11px;background:#edf8f0;color:#176b43;border-radius:9px;margin:12px 0;font-size:12px}.err{background:#fff0ed;color:#96351f}
+.receipt-form{grid-template-columns:2fr 1fr 2fr auto;align-items:end}.receipt-form label{display:block;font-size:12px;color:#6d776f;margin-bottom:5px}.receipt-form input,.receipt-form select{width:100%;padding:10px;border:1px solid #ccd6cd;border-radius:8px;font:inherit}
+button{border:0;border-radius:9px;background:#edf3ee;color:#176b43;padding:9px 12px;font-weight:700}
+@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-form{grid-template-columns:1fr 1fr}.wrap{padding:12px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header><div><a href="AKBMS_Menu_Utama_Sederhana.html">← Menu utama</a><h1>Pantauan Operasional Admin</h1><div class="muted">Akses baca lintas outlet. Tidak tersedia tombol ubah, hapus, persetujuan, atau distribusi stok.</div></div><button id="refresh">Muat ulang</button></header>
+<div id="msg" class="msg">Memeriksa akses…</div>
+<section id="app" hidden>
+ <div class="grid">
+  <div class="card"><div class="metric-label">Total outlet</div><div class="metric" id="branchCount">—</div></div>
+  <div class="card"><div class="metric-label">Karyawan terdaftar</div><div class="metric" id="employeeCount">—</div></div>
+  <div class="card"><div class="metric-label">Absensi 30 hari</div><div class="metric" id="attendanceCount">—</div></div>
+ </div>
+ <section class="card"><h2>Daftar outlet</h2><div id="branches" class="scroll"></div></section>
+ <section class="card"><h2>Data karyawan — baca saja</h2><div class="muted">Tidak menampilkan email, dokumen KTP, atau catatan internal.</div><div id="employees" class="scroll"></div></section>
+ <section class="card"><h2>Absensi 30 hari terakhir — baca saja</h2><div class="muted">Koordinat GPS persis dan jalur file foto tidak ditampilkan.</div><div id="attendance" class="scroll"></div></section>
+ <section class="card"><h2>Jadwal kerja — baca saja</h2><div id="schedules" class="scroll"></div></section>
+ <section class="card"><h2>Stok outlet — baca saja</h2><div id="branchStock" class="scroll"></div></section>
+ <section class="card"><h2>Stok gudang</h2><div class="muted">Admin hanya dapat mencatat penerimaan barang dari pemasok. Penyesuaian, pengurangan, dan distribusi stok tidak tersedia.</div><div id="warehouseStock" class="scroll"></div><form id="receiptForm" class="grid receipt-form"><div><label for="receiptProduct">Produk</label><select id="receiptProduct" required></select></div><div><label for="receiptQty">Jumlah masuk</label><input id="receiptQty" type="number" min="0.001" step="0.001" required></div><div><label for="receiptNotes">Catatan pemasok / bukti</label><input id="receiptNotes" maxlength="250"></div><div><button id="receiptSave" type="submit">Catat masuk</button></div></form><div class="muted" id="receiptMsg"></div></section>
+ <section class="card"><h2>Stok bahan direct-use — baca saja</h2><div id="directUseStock" class="scroll"></div></section>
+ <section class="card"><h2>Riwayat distribusi — baca saja</h2><div id="transfers" class="scroll"></div></section>
+</section>
+</main>
+<script>
+(()=>{'use strict';
+const URL='https://iaohvzmjlxdwtclqupkf.supabase.co',KEY='sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ';
+const $=id=>document.getElementById(id);let sb;
+const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const table=(rows,heads)=>rows.length?'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="muted">Belum ada data.</p>';
+const dateStr=d=>{const x=new Date(d);return Number.isNaN(x.getTime())?esc(d):x.toLocaleString('id-ID')};
+const localDate=d=>d.toISOString().slice(0,10);
+const jakartaToday=()=>new Date(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'T12:00:00Z');
+function status(t,e){$('msg').textContent=t;$('msg').className='msg'+(e?' err':'')}
+async function load(){
+ status('Memuat data lintas outlet…');
+ const {data:{session}}=await sb.auth.getSession();if(!session)throw Error('Silakan login terlebih dahulu.');
+ const {data:isAdmin,error:roleError}=await sb.rpc('is_operational_admin');
+ if(roleError)throw roleError;
+ if(isAdmin!==true)throw Error('Halaman ini khusus Admin operasional aktif.');
+ const today=jakartaToday(),from30=new Date(today);from30.setUTCDate(today.getUTCDate()-29);
+ const fromSchedule=new Date(today);fromSchedule.setUTCDate(today.getUTCDate()-7);
+ const toSchedule=new Date(today);toSchedule.setUTCDate(today.getUTCDate()+30);
+ const [br,em,at,sc,bi,wi,du,pr,tr]=await Promise.all([
+  sb.rpc('akbms_admin_read_branches'),
+  sb.rpc('akbms_admin_read_employee_directory'),
+  sb.rpc('akbms_admin_read_attendance',{p_from:localDate(from30),p_to:localDate(today)}),
+  sb.rpc('akbms_admin_read_schedules',{p_from:localDate(fromSchedule),p_to:localDate(toSchedule)}),
+  sb.from('branch_inventory').select('branch_id,product_id,quantity'),
+  sb.from('warehouse_inventory').select('product_id,quantity'),
+  sb.rpc('akbms_admin_read_direct_use_stock'),
+  sb.from('products').select('id,product_name,unit,product_type,is_active').eq('is_active',true),
+  sb.from('stock_transfers').select('id,branch_id,transfer_date,status,issued_at,returned_at,dispatch_notes,return_notes').order('issued_at',{ascending:false}).limit(200)
+ ]);
+ for(const x of [br,em,at,sc,bi,wi,du,pr,tr])if(x.error)throw x.error;
+ const branches=br.data||[],employees=em.data||[],attendance=at.data||[],schedules=sc.data||[],branchInv=bi.data||[],warehouse=wi.data||[],directUse=du.data||[],products=pr.data||[],transfers=tr.data||[];
+ const bm=new Map(branches.map(x=>[x.id,x.branch_name])),pm=new Map(products.map(x=>[x.id,x]));
+ const transferIds=transfers.map(x=>x.id);
+ let transferItems=[];
+ if(transferIds.length){
+  const ti=await sb.from('stock_transfer_items').select('transfer_id,product_id,quantity_sent,quantity_returned').in('transfer_id',transferIds);
+  if(ti.error)throw ti.error;
+  transferItems=ti.data||[];
+ }
+ const itemsByTransfer=new Map();
+ transferItems.forEach(x=>{const a=itemsByTransfer.get(x.transfer_id)||[];a.push(x);itemsByTransfer.set(x.transfer_id,a)});
+ $('receiptProduct').innerHTML=products.filter(x=>x.product_type==='ingredient').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.product_name)+' ('+esc(x.unit)+')</option>').join('');
+ $('branchCount').textContent=branches.length;$('employeeCount').textContent=employees.length;$('attendanceCount').textContent=attendance.length;
+ $('branches').innerHTML=table(branches.map(x=>'<tr><td>'+esc(x.branch_code)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.address)+'</td><td>'+(x.is_active?'Aktif':'Nonaktif')+'</td></tr>'),['Kode','Outlet','Alamat','Status']);
+ $('employees').innerHTML=table(employees.map(x=>'<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.position_name)+'</td><td>'+esc(bm.get(x.branch_id)||'Seluruh outlet / belum ditempatkan')+'</td><td>'+esc(x.employment_status)+'</td></tr>'),['Nama','Posisi','Outlet','Status']);
+ $('attendance').innerHTML=table(attendance.map(x=>'<tr><td>'+esc(x.employee_name)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.attendance_type)+'</td><td>'+dateStr(x.recorded_at)+'</td><td>'+(x.location_accuracy_m==null?'—':esc(Math.round(x.location_accuracy_m))+' m')+'</td><td>'+esc(x.notes)+'</td></tr>'),['Karyawan','Outlet','Jenis','Waktu','Akurasi GPS','Catatan']);
+ $('schedules').innerHTML=table(schedules.map(x=>'<tr><td>'+esc(x.employee_name)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.work_date)+'</td><td>'+esc(String(x.start_time).slice(0,5))+'–'+esc(String(x.end_time).slice(0,5))+'</td><td>'+esc(x.notes)+'</td></tr>'),['Karyawan','Outlet','Tanggal','Jam','Catatan']);
+ $('branchStock').innerHTML=table(branchInv.map(x=>'<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(pm.get(x.product_id)?.product_name||x.product_id)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(pm.get(x.product_id)?.unit)+'</td></tr>'),['Outlet','Produk','Jumlah','Satuan']);
+ $('warehouseStock').innerHTML=table(warehouse.map(x=>'<tr><td>'+esc(pm.get(x.product_id)?.product_name||x.product_id)+'</td><td>'+esc(x.quantity)+'</td><td>'+esc(pm.get(x.product_id)?.unit)+'</td></tr>'),['Produk','Jumlah','Satuan']);
+ $('directUseStock').innerHTML=table(directUse.map(x=>'<tr><td>'+esc(x.branch_name)+'</td><td>'+esc(x.product_name)+'</td><td>'+esc(x.quantity_available)+'</td><td>'+esc(x.unit)+'</td></tr>'),['Outlet','Produk','Jumlah tersedia','Satuan']);
+ $('transfers').innerHTML=table(transfers.map(x=>{
+  const detail=(itemsByTransfer.get(x.id)||[]).map(it=>(pm.get(it.product_id)?.product_name||'Produk')+': '+it.quantity_sent+' dikirim / '+it.quantity_returned+' kembali').join('; ');
+  return '<tr><td>'+esc(bm.get(x.branch_id))+'</td><td>'+esc(x.transfer_date)+'</td><td>'+esc(x.status)+'</td><td>'+dateStr(x.issued_at)+'</td><td>'+dateStr(x.returned_at)+'</td><td>'+esc(detail||'—')+'</td><td>'+esc(x.dispatch_notes||x.return_notes)+'</td></tr>';
+ }),['Outlet','Tanggal','Status','Dikirim','Dikembalikan','Rincian barang','Catatan']);
+ $('app').hidden=false;status('Data berhasil dimuat. Semua bagian di halaman ini hanya untuk melihat data.');
+}
+async function init(){sb=window.supabase.createClient(URL,KEY);await load()}
+$('refresh').addEventListener('click',()=>load().catch(e=>status('Gagal memuat: '+e.message,true)));
+$('receiptForm').addEventListener('submit',async e=>{e.preventDefault();const quantity=Number($('receiptQty').value);if(!Number.isFinite(quantity)||quantity<=0){$('receiptMsg').textContent='Jumlah harus lebih besar dari nol.';return}const btn=$('receiptSave');btn.disabled=true;try{const {error}=await sb.rpc('akbms_adjust_warehouse_stock',{p_product_id:$('receiptProduct').value,p_movement_type:'receipt',p_quantity:quantity,p_notes:$('receiptNotes').value.trim()||null});if(error)throw error;$('receiptForm').reset();await load();$('receiptMsg').textContent='Penerimaan stok berhasil dicatat.';}catch(err){$('receiptMsg').textContent='Gagal mencatat stok masuk: '+err.message;}finally{btn.disabled=false}});
+init().catch(e=>status('Akses atau pemuatan data gagal: '+e.message,true));
+})();
+</script>
+</body>
+</html>
