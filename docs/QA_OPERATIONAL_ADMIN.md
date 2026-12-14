@@ -50,6 +50,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Warehouse movement types `opening`, `adjustment_in`, and `adjustment_out` must fail.
 - Warehouse receipt for a menu product must fail for operational Admin.
 - Direct SELECT from `branches` must not expose outlet coordinates or geofence configuration to Admin; branch lists must come only from the scoped RPCs.
+- If a test Admin account has a legacy/extra branch membership, direct SELECT from `branches` must still be denied by the `branch_read` policy; the safe branch-directory RPC remains available.
 - Admin must not read `cash_sessions` / cash drawer reconciliation, `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
 - Admin must not create branches, assign users, edit employee records, change outlet placement, schedules, attendance, product prices, or approve expenses.
 
