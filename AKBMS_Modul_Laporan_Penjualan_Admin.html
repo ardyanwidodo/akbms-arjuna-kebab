@@ -23,10 +23,10 @@ function table(rows,heads){return rows.length?'<table><thead><tr>'+heads.map(x=>
 async function init(){sb=window.supabase.createClient('https://iaohvzmjlxdwtclqupkf.supabase.co','sb_publishable_p_SIDEKnr2Z3a1pnPt4k_A_EUMPArqJ');
 const {data:{session}}=await sb.auth.getSession();if(!session){$('login').classList.remove('hidden');return}
 const {data:m,error:me}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);if(me){$('login').classList.remove('hidden');return}
-const roles=m||[];const admin=roles.some(x=>x.role==='central_admin'&&!x.branch_id);const owner=roles.some(x=>x.role==='owner'&&!x.branch_id);const manager=roles.some(x=>x.role==='branch_manager'&&!x.branch_id);
-window.__akbmsUserId=session.user.id;if(!admin&&!owner&&!manager){$('login').classList.remove('hidden');return}
+const roles=m||[];const admin=roles.some(x=>x.role==='central_admin'&&!x.branch_id);const operationalAdmin=roles.some(x=>x.role==='admin'&&!x.branch_id);const owner=roles.some(x=>x.role==='owner'&&!x.branch_id);const manager=roles.some(x=>x.role==='branch_manager'&&!x.branch_id);
+window.__akbmsUserId=session.user.id;if(!admin&&!operationalAdmin&&!owner&&!manager){$('login').classList.remove('hidden');return}
 const {data:b,error}=await sb.from('branches').select('id,branch_name,branch_code,is_active').eq('is_active',true).order('branch_name');if(error){$('login').classList.remove('hidden');return}
-branches=(b||[]).filter(x=>owner||admin||manager||roles.some(r=>r.branch_id===x.id));
+branches=(b||[]).filter(x=>owner||admin||operationalAdmin||manager||roles.some(r=>r.branch_id===x.id));
 $('branch').innerHTML='<option value="all">Semua outlet</option>'+branches.map(x=>'<option value="'+x.id+'">'+esc(x.branch_name)+' ('+esc(x.branch_code)+')</option>').join('');
 $('expenseBranch').innerHTML=branches.map(x=>'<option value="'+x.id+'">'+esc(x.branch_name)+'</option>').join('');const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),1);$('from').value=start.toLocaleDateString('en-CA');$('to').value=now.toLocaleDateString('en-CA');$('expenseDate').value=$('to').value;$('app').classList.remove('hidden');await load();}
 async function load(){const from=$('from').value,to=$('to').value,branch=$('branch').value;let q1=sb.from('daily_sales').select('id,branch_id,sales_date,total_quantity,total_revenue').eq('status','submitted').gte('sales_date',from).lte('sales_date',to);
