@@ -61,7 +61,7 @@ async function load(){
  const fromSchedule=new Date(today);fromSchedule.setUTCDate(today.getUTCDate()-7);
  const toSchedule=new Date(today);toSchedule.setUTCDate(today.getUTCDate()+30);
  const [br,em,at,sc,bi,wi,du,pr,tr]=await Promise.all([
-  sb.from('branches').select('id,branch_name,branch_code,address,is_active').order('branch_name'),
+  sb.rpc('akbms_admin_read_branches'),
   sb.rpc('akbms_admin_read_employee_directory'),
   sb.rpc('akbms_admin_read_attendance',{p_from:localDate(from30),p_to:localDate(today)}),
   sb.rpc('akbms_admin_read_schedules',{p_from:localDate(fromSchedule),p_to:localDate(toSchedule)}),
