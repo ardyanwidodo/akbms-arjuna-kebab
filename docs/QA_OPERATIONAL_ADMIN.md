@@ -17,8 +17,11 @@ These migrations have not been applied to production. Run this plan only in a di
 
 ## Role assignment
 
-- Owner assigns an operational Admin through `akbms_assign_employee(user_id, full_name, phone, NULL, 'admin')`.
+- Owner assigns an unassigned Auth account through `akbms_assign_employee(user_id, full_name, phone, NULL, 'admin')`.
+- Owner can assign an existing linked employee to the global Admin role through `akbms-update-employee-assignment` / `akbms_apply_employee_assignment`.
+- Owner can link an existing unassigned Auth account to an employee record with role `admin` through `akbms-link-employee-account` / `akbms_link_employee_account_atomic`.
 - Assignment by Admin Pusat, Manager, Employee, or the target user's own account must fail.
+- A Manager must not promote, demote, or otherwise change an existing Admin Pusat or operational Admin account.
 - Assigning `admin` with a non-NULL branch ID must fail.
 - Existing employee and branch-manager assignment flows must continue to work.
 - Duplicate memberships and duplicate employee records must remain rejected.
