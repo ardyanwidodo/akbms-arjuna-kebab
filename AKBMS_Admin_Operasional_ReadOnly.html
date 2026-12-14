@@ -35,7 +35,7 @@ button{border:0;border-radius:9px;background:#edf3ee;color:#176b43;padding:9px 1
  <section class="card"><h2>Absensi 30 hari terakhir — baca saja</h2><div class="muted">Koordinat GPS persis dan jalur file foto tidak ditampilkan.</div><div id="attendance" class="scroll"></div></section>
  <section class="card"><h2>Jadwal kerja — baca saja</h2><div id="schedules" class="scroll"></div></section>
  <section class="card"><h2>Stok outlet — baca saja</h2><div id="branchStock" class="scroll"></div></section>
- <section class="card"><h2>Stok gudang — baca saja</h2><div id="warehouseStock" class="scroll"></div></section>
+ <section class="card"><h2>Stok gudang</h2><div class="muted">Admin hanya dapat mencatat penerimaan barang dari pemasok. Penyesuaian, pengurangan, dan distribusi stok tidak tersedia.</div><div id="warehouseStock" class="scroll"></div><form id="receiptForm" class="grid" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end"><div><label for="receiptProduct">Produk</label><select id="receiptProduct" required></select></div><div><label for="receiptQty">Jumlah masuk</label><input id="receiptQty" type="number" min="0.001" step="0.001" required></div><div><label for="receiptNotes">Catatan pemasok / bukti</label><input id="receiptNotes" maxlength="250"></div><div><button id="receiptSave" type="submit">Catat masuk</button></div></form><div class="muted" id="receiptMsg"></div></section>
  <section class="card"><h2>Stok bahan direct-use — baca saja</h2><div id="directUseStock" class="scroll"></div></section>
  <section class="card"><h2>Riwayat distribusi — baca saja</h2><div id="transfers" class="scroll"></div></section>
 </section>
@@ -66,12 +66,13 @@ async function load(){
   sb.from('branch_inventory').select('branch_id,product_id,quantity'),
   sb.from('warehouse_inventory').select('product_id,quantity'),
   sb.rpc('akbms_admin_read_direct_use_stock'),
-  sb.from('products').select('id,product_name,unit').eq('is_active',true),
+  sb.from('products').select('id,product_name,unit,product_type,is_active').eq('is_active',true),
   sb.from('stock_transfers').select('id,branch_id,transfer_date,status,issued_at,returned_at,dispatch_notes,return_notes').order('issued_at',{ascending:false}).limit(200)
  ]);
  for(const x of [br,em,at,sc,bi,wi,du,pr,tr])if(x.error)throw x.error;
  const branches=br.data||[],employees=em.data||[],attendance=at.data||[],schedules=sc.data||[],branchInv=bi.data||[],warehouse=wi.data||[],directUse=du.data||[],products=pr.data||[],transfers=tr.data||[];
  const bm=new Map(branches.map(x=>[x.id,x.branch_name])),pm=new Map(products.map(x=>[x.id,x]));
+ $('receiptProduct').innerHTML=products.filter(x=>x.product_type==='ingredient').map(x=>'<option value="'+esc(x.id)+'">'+esc(x.product_name)+' ('+esc(x.unit)+')</option>').join('');
  $('branchCount').textContent=branches.length;$('employeeCount').textContent=employees.length;$('attendanceCount').textContent=attendance.length;
  $('branches').innerHTML=table(branches.map(x=>'<tr><td>'+esc(x.branch_code)+'</td><td>'+esc(x.branch_name)+'</td><td>'+esc(x.address)+'</td><td>'+(x.is_active?'Aktif':'Nonaktif')+'</td></tr>'),['Kode','Outlet','Alamat','Status']);
  $('employees').innerHTML=table(employees.map(x=>'<tr><td>'+esc(x.full_name)+'</td><td>'+esc(x.phone)+'</td><td>'+esc(x.position_name)+'</td><td>'+esc(bm.get(x.branch_id)||'Seluruh outlet / belum ditempatkan')+'</td><td>'+esc(x.employment_status)+'</td></tr>'),['Nama','Telepon','Posisi','Outlet','Status']);
@@ -85,6 +86,7 @@ async function load(){
 }
 async function init(){sb=window.supabase.createClient(URL,KEY);await load()}
 $('refresh').addEventListener('click',()=>load().catch(e=>status('Gagal memuat: '+e.message,true)));
+$('receiptForm').addEventListener('submit',async e=>{e.preventDefault();const quantity=Number($('receiptQty').value);if(!Number.isFinite(quantity)||quantity<=0){$('receiptMsg').textContent='Jumlah harus lebih besar dari nol.';return}const btn=$('receiptSave');btn.disabled=true;try{const {error}=await sb.rpc('akbms_adjust_warehouse_stock',{p_product_id:$('receiptProduct').value,p_movement_type:'receipt',p_quantity:quantity,p_notes:$('receiptNotes').value.trim()||null});if(error)throw error;$('receiptForm').reset();await load();$('receiptMsg').textContent='Penerimaan stok berhasil dicatat.';}catch(err){$('receiptMsg').textContent='Gagal mencatat stok masuk: '+err.message;}finally{btn.disabled=false}});
 init().catch(e=>status('Akses atau pemuatan data gagal: '+e.message,true));
 })();
 </script>
