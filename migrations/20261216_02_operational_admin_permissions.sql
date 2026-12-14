@@ -270,7 +270,13 @@ USING (public.is_operational_admin());
 -- but receives no INSERT/UPDATE/DELETE permission on this table.
 CREATE POLICY branch_prices_operational_admin_pos_read
 ON public.branch_product_prices FOR SELECT TO authenticated
-USING (public.is_operational_admin());
+USING (
+  public.is_operational_admin()
+  AND EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id=branch_product_prices.branch_id AND b.is_active=true
+  )
+);
 
 -- Cash sessions are intentionally excluded: operational Admin may use POS,
 -- but does not receive broad visibility into cash drawer reconciliation.
