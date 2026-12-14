@@ -389,7 +389,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   }).join('');
   $('employeeTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Nama / UID</th><th>Cabang</th><th>Peran</th><th>Status profil</th></tr></thead><tbody>'+body+'</tbody></table></div>';
  }
- function resetEmployeeForm(){ $('employeeForm').reset(); $('employeeFormWrap').hidden=true; }
+ function resetEmployeeForm(){ $('employeeForm').reset(); $('employeeBranchWrap').hidden=false; $('employeeBranch').required=true; $('employeeFormWrap').hidden=true; }
  async function saveEmployee(event){
   event.preventDefault();
   const payload={
