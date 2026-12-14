@@ -1,0 +1,457 @@
+-- Operational Admin role: narrowly scoped cross-outlet permissions.
+-- Depends on 20261216_01_add_operational_admin_role.sql having committed first.
+
+-- A global operational Admin is a separate role, not a global administrator.
+ALTER TABLE public.branch_memberships
+  DROP CONSTRAINT IF EXISTS global_role_scope;
+
+ALTER TABLE public.branch_memberships
+  ADD CONSTRAINT global_role_scope CHECK (
+    ((role = ANY (ARRAY[
+      'owner'::public.akbms_role,
+      'central_admin'::public.akbms_role,
+      'admin'::public.akbms_role
+    ])) AND branch_id IS NULL)
+    OR (role = 'branch_manager'::public.akbms_role)
+    OR ((role = 'employee'::public.akbms_role) AND branch_id IS NOT NULL)
+  );
+
+CREATE OR REPLACE FUNCTION public.is_operational_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.branch_memberships bm
+    WHERE bm.user_id = auth.uid()
+      AND bm.branch_id IS NULL
+      AND bm.role = 'admin'::public.akbms_role
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION public.is_operational_admin() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.is_operational_admin() TO authenticated;
+
+-- Only Owner can assign the global operational Admin role.
+-- Existing employee and branch-manager assignment behavior is preserved.
+CREATE OR REPLACE FUNCTION public.akbms_assign_employee(
+  p_user_id uuid,
+  p_full_name text,
+  p_phone text,
+  p_branch_id uuid,
+  p_role text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, auth, pg_temp
+AS $function$
+DECLARE
+  v_owner boolean;
+  v_manager boolean;
+  v_email text;
+  v_membership_branch_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Login diperlukan.'; END IF;
+  IF p_user_id IS NULL OR p_user_id = auth.uid() THEN
+    RAISE EXCEPTION 'Pilih akun karyawan yang berbeda dari akun Anda.';
+  END IF;
+  IF p_role NOT IN ('employee','branch_manager','admin') THEN
+    RAISE EXCEPTION 'Peran tidak valid.';
+  END IF;
+  IF NULLIF(TRIM(COALESCE(p_full_name,'')),'') IS NULL THEN
+    RAISE EXCEPTION 'Nama karyawan wajib diisi.';
+  END IF;
+
+  SELECT EXISTS(
+    SELECT 1 FROM public.branch_memberships
+    WHERE user_id=auth.uid() AND branch_id IS NULL AND role='owner'
+  ) INTO v_owner;
+
+  IF p_role='admin' THEN
+    IF NOT v_owner THEN
+      RAISE EXCEPTION 'Hanya Owner yang dapat menetapkan Admin operasional.';
+    END IF;
+    IF p_branch_id IS NOT NULL THEN
+      RAISE EXCEPTION 'Admin operasional adalah peran global dan tidak ditempatkan pada satu outlet.';
+    END IF;
+    v_membership_branch_id := NULL;
+  ELSE
+    IF p_branch_id IS NULL OR NOT EXISTS(
+      SELECT 1 FROM public.branches WHERE id=p_branch_id AND is_active=true
+    ) THEN
+      RAISE EXCEPTION 'Outlet tidak ditemukan atau tidak aktif.';
+    END IF;
+    v_membership_branch_id := p_branch_id;
+  END IF;
+
+  SELECT lower(email) INTO v_email
+  FROM auth.users
+  WHERE id=p_user_id AND email_confirmed_at IS NOT NULL;
+
+  IF v_email IS NULL THEN
+    RAISE EXCEPTION 'Akun pengguna tidak ditemukan atau email belum diverifikasi.';
+  END IF;
+
+  SELECT
+    EXISTS(
+      SELECT 1 FROM public.branch_memberships
+      WHERE user_id=auth.uid() AND branch_id IS NULL AND role='branch_manager'
+    )
+    OR EXISTS(
+      SELECT 1 FROM public.branch_memberships
+      WHERE user_id=auth.uid() AND branch_id=p_branch_id AND role='branch_manager'
+    )
+  INTO v_manager;
+
+  IF NOT v_owner AND NOT v_manager THEN
+    RAISE EXCEPTION 'Hanya Owner atau Manager pada outlet terkait yang dapat mengelola penugasan.';
+  END IF;
+  IF p_role IN ('branch_manager','admin') AND NOT v_owner THEN
+    RAISE EXCEPTION 'Hanya Owner yang dapat menetapkan peran Manager atau Admin operasional.';
+  END IF;
+
+  IF EXISTS(SELECT 1 FROM public.branch_memberships WHERE user_id=p_user_id) THEN
+    RAISE EXCEPTION 'Akun ini sudah memiliki penugasan akses. Gunakan menu ubah penugasan.';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.employee_records WHERE auth_user_id=p_user_id) THEN
+    RAISE EXCEPTION 'Akun ini sudah terhubung dengan data karyawan.';
+  END IF;
+  IF EXISTS(SELECT 1 FROM public.employee_records WHERE lower(email)=v_email) THEN
+    RAISE EXCEPTION 'Data karyawan dengan email ini sudah ada. Gunakan Data Master untuk menghubungkan akun ke data karyawan tersebut.';
+  END IF;
+
+  INSERT INTO public.profiles(id,full_name,phone,is_active)
+  VALUES(p_user_id,TRIM(p_full_name),NULLIF(TRIM(COALESCE(p_phone,'')),''),true)
+  ON CONFLICT(id) DO UPDATE
+    SET full_name=EXCLUDED.full_name,phone=EXCLUDED.phone,is_active=true;
+
+  INSERT INTO public.employee_records(
+    full_name,phone,email,branch_id,employment_status,auth_user_id,created_by
+  ) VALUES(
+    TRIM(p_full_name),NULLIF(TRIM(COALESCE(p_phone,'')),''),v_email,
+    v_membership_branch_id,'active',p_user_id,auth.uid()
+  );
+
+  INSERT INTO public.branch_memberships(user_id,branch_id,role)
+  VALUES(p_user_id,v_membership_branch_id,p_role::public.akbms_role);
+
+  RETURN jsonb_build_object(
+    'success',true,
+    'message',CASE WHEN p_role='admin'
+      THEN 'Admin operasional berhasil ditetapkan untuk seluruh outlet.'
+      ELSE 'Profil, data karyawan, dan penugasan tersimpan.'
+    END
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_assign_employee(uuid,text,text,uuid,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_assign_employee(uuid,text,text,uuid,text) TO authenticated;
+
+-- Admin can operate POS at any active outlet, but this does not grant branch
+-- management or stock-distribution permissions.
+CREATE OR REPLACE FUNCTION public.can_operate_pos_branch(target_branch uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id=target_branch AND b.is_active=true
+  )
+  AND (
+    public.is_global_admin()
+    OR public.is_operational_admin()
+    OR public.can_manage_branch(target_branch)
+    OR EXISTS (
+      SELECT 1 FROM public.branch_memberships bm
+      WHERE bm.user_id=auth.uid()
+        AND bm.branch_id=target_branch
+        AND bm.role='employee'
+    )
+  );
+$function$;
+
+-- Admin can submit expenses to any active outlet; submissions are always pending.
+CREATE POLICY operational_expenses_admin_insert_all_branches
+ON public.operational_expenses
+FOR INSERT TO authenticated
+WITH CHECK (
+  public.is_operational_admin()
+  AND branch_id IS NOT NULL
+  AND EXISTS (
+    SELECT 1 FROM public.branches b
+    WHERE b.id=operational_expenses.branch_id AND b.is_active=true
+  )
+  AND auth.uid()=created_by
+  AND status='pending'
+  AND approved_by IS NULL
+  AND approved_at IS NULL
+);
+
+CREATE POLICY operational_expenses_admin_read_all_branches
+ON public.operational_expenses
+FOR SELECT TO authenticated
+USING (public.is_operational_admin() AND branch_id IS NOT NULL);
+
+-- Cross-outlet read-only policies. No write policies are added by this migration.
+CREATE POLICY branches_operational_admin_read
+ON public.branches FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY branch_inventory_operational_admin_read
+ON public.branch_inventory FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY branch_prices_operational_admin_read
+ON public.branch_product_prices FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY cash_sessions_operational_admin_read
+ON public.cash_sessions FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY daily_material_usage_operational_admin_read
+ON public.daily_material_usage FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY recipe_consumption_operational_admin_read
+ON public.daily_recipe_consumption FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY daily_sales_operational_admin_read
+ON public.daily_sales FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY daily_sales_items_operational_admin_read
+ON public.daily_sales_items FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.daily_sales s
+    WHERE s.id=daily_sales_items.daily_sale_id
+      AND public.is_operational_admin()
+  )
+);
+
+CREATE POLICY employee_schedules_operational_admin_read
+ON public.employee_schedules FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY inventory_movements_operational_admin_read
+ON public.inventory_movements FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY pos_transactions_operational_admin_read
+ON public.pos_transactions FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY pos_items_operational_admin_read
+ON public.pos_transaction_items FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.pos_transactions t
+    WHERE t.id=pos_transaction_items.transaction_id
+      AND public.is_operational_admin()
+  )
+);
+
+CREATE POLICY pos_item_addons_operational_admin_read
+ON public.pos_transaction_item_addons FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1
+    FROM public.pos_transaction_items pi
+    JOIN public.pos_transactions t ON t.id=pi.transaction_id
+    WHERE pi.id=pos_transaction_item_addons.transaction_item_id
+      AND public.is_operational_admin()
+  )
+);
+
+CREATE POLICY pos_ingredient_usage_operational_admin_read
+ON public.pos_transaction_ingredient_usage FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY stock_transfers_operational_admin_read
+ON public.stock_transfers FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY stock_transfer_items_operational_admin_read
+ON public.stock_transfer_items FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.stock_transfers t
+    WHERE t.id=stock_transfer_items.transfer_id
+      AND public.is_operational_admin()
+  )
+);
+
+CREATE POLICY warehouse_inventory_operational_admin_read
+ON public.warehouse_inventory FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY warehouse_movements_operational_admin_read
+ON public.warehouse_movements FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+-- Do not expose attendance GPS coordinates, photo paths, KTP data, payroll,
+-- employee pay settings, or unrestricted profiles to operational Admin.
+CREATE OR REPLACE FUNCTION public.akbms_admin_read_employee_directory()
+RETURNS TABLE(
+  employee_id uuid,
+  full_name text,
+  phone text,
+  position_name text,
+  branch_id uuid,
+  branch_name text,
+  employment_status text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_operational_admin() THEN
+    RAISE EXCEPTION 'Akses hanya untuk Admin operasional.';
+  END IF;
+
+  RETURN QUERY
+  SELECT er.id,er.full_name,er.phone,er.position_name,er.branch_id,b.branch_name,er.employment_status
+  FROM public.employee_records er
+  LEFT JOIN public.branches b ON b.id=er.branch_id
+  ORDER BY er.full_name;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.akbms_admin_read_attendance(
+  p_from date DEFAULT (current_date - 30),
+  p_to date DEFAULT current_date
+)
+RETURNS TABLE(
+  attendance_id uuid,
+  employee_name text,
+  branch_id uuid,
+  branch_name text,
+  attendance_type text,
+  recorded_at timestamptz,
+  location_accuracy_m double precision,
+  notes text
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_operational_admin() THEN
+    RAISE EXCEPTION 'Akses hanya untuk Admin operasional.';
+  END IF;
+  IF p_from IS NULL OR p_to IS NULL OR p_from>p_to OR p_to-p_from>90 THEN
+    RAISE EXCEPTION 'Rentang absensi maksimal 91 hari.';
+  END IF;
+
+  RETURN QUERY
+  SELECT ar.id,
+         COALESCE(pr.full_name,er.full_name,'Karyawan'),
+         ar.branch_id,b.branch_name,ar.attendance_type,ar.recorded_at,
+         ar.location_accuracy_m,ar.notes
+  FROM public.attendance_records ar
+  LEFT JOIN public.profiles pr ON pr.id=ar.employee_user_id
+  LEFT JOIN public.employee_records er ON er.auth_user_id=ar.employee_user_id
+  LEFT JOIN public.branches b ON b.id=ar.branch_id
+  WHERE ar.recorded_at >= p_from::timestamptz
+    AND ar.recorded_at < (p_to + 1)::timestamptz
+  ORDER BY ar.recorded_at DESC;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_admin_read_employee_directory() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.akbms_admin_read_attendance(date,date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_admin_read_employee_directory() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.akbms_admin_read_attendance(date,date) TO authenticated;
+
+-- Receipt-only warehouse stock-in for operational Admin. Owner and global
+-- Manager retain their existing adjustment capabilities.
+CREATE OR REPLACE FUNCTION public.akbms_adjust_warehouse_stock(
+  p_product_id uuid,
+  p_movement_type text,
+  p_quantity numeric,
+  p_notes text DEFAULT NULL
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+DECLARE
+  v_id uuid;
+  v_current numeric(14,3);
+  v_can_manage boolean;
+  v_is_admin boolean;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Silakan login terlebih dahulu.';
+  END IF;
+
+  v_can_manage := public.is_owner() OR public.is_global_manager();
+  v_is_admin := public.is_operational_admin();
+
+  IF NOT v_can_manage AND NOT v_is_admin THEN
+    RAISE EXCEPTION 'Anda tidak memiliki hak mengubah stok gudang.';
+  END IF;
+  IF v_is_admin AND NOT v_can_manage AND p_movement_type IS DISTINCT FROM 'receipt' THEN
+    RAISE EXCEPTION 'Admin operasional hanya boleh mencatat barang masuk dari pemasok.';
+  END IF;
+  IF p_movement_type NOT IN ('opening','receipt','adjustment_in','adjustment_out') THEN
+    RAISE EXCEPTION 'Jenis pergerakan gudang tidak valid.';
+  END IF;
+  IF p_quantity IS NULL OR p_quantity<=0 THEN
+    RAISE EXCEPTION 'Jumlah harus lebih besar dari nol.';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.products WHERE id=p_product_id AND is_active=true) THEN
+    RAISE EXCEPTION 'Produk tidak ditemukan atau tidak aktif.';
+  END IF;
+
+  SELECT COALESCE(quantity,0) INTO v_current
+  FROM public.warehouse_inventory
+  WHERE product_id=p_product_id
+  FOR UPDATE;
+  IF NOT FOUND THEN v_current:=0; END IF;
+
+  IF p_movement_type='opening' THEN
+    IF v_current<>0 OR EXISTS(
+      SELECT 1 FROM public.warehouse_movements
+      WHERE product_id=p_product_id AND movement_type='opening'
+    ) THEN
+      RAISE EXCEPTION 'Stok awal produk ini sudah pernah dicatat atau stoknya sudah ada. Gunakan Barang masuk dari pemasok atau Penyesuaian tambah.';
+    END IF;
+  END IF;
+
+  INSERT INTO public.warehouse_inventory(product_id,quantity,updated_at)
+  VALUES(p_product_id,CASE WHEN p_movement_type='adjustment_out' THEN -p_quantity ELSE p_quantity END,now())
+  ON CONFLICT(product_id) DO UPDATE
+    SET quantity=public.warehouse_inventory.quantity+EXCLUDED.quantity,updated_at=now();
+
+  IF EXISTS(
+    SELECT 1 FROM public.warehouse_inventory
+    WHERE product_id=p_product_id AND quantity<0
+  ) THEN
+    RAISE EXCEPTION 'Stok gudang tidak mencukupi.';
+  END IF;
+
+  INSERT INTO public.warehouse_movements(product_id,movement_type,quantity,notes,created_by)
+  VALUES(p_product_id,p_movement_type,p_quantity,NULLIF(TRIM(p_notes),''),auth.uid())
+  RETURNING id INTO v_id;
+
+  RETURN v_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_adjust_warehouse_stock(uuid,text,numeric,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_adjust_warehouse_stock(uuid,text,numeric,text) TO authenticated;
