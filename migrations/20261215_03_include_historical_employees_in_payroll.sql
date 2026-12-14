@@ -42,15 +42,27 @@ begin
   from public.branch_memberships bm
   where bm.branch_id=p_branch_id and bm.role::text='employee'
   union
-  select a.employee_user_id
-  from public.attendance_records a
-  where a.branch_id=p_branch_id and a.attendance_type='check_in'
-    and (a.recorded_at at time zone 'Asia/Jakarta')::date between p_period_start and p_period_end
-  union
-  select t.created_by
-  from public.pos_transactions t
-  where t.branch_id=p_branch_id and t.status='completed'
-    and t.transaction_date between p_period_start and p_period_end
+  select ps.employee_user_id
+  from public.employee_pay_settings ps
+  where ps.branch_id=p_branch_id
+    and ps.is_active
+    and ps.effective_from<=p_period_end
+    and (
+     exists(
+      select 1 from public.attendance_records a
+      where a.employee_user_id=ps.employee_user_id
+        and a.branch_id=p_branch_id
+        and a.attendance_type='check_in'
+        and (a.recorded_at at time zone 'Asia/Jakarta')::date between p_period_start and p_period_end
+     )
+     or exists(
+      select 1 from public.pos_transactions t
+      where t.created_by=ps.employee_user_id
+        and t.branch_id=p_branch_id
+        and t.status='completed'
+        and t.transaction_date between p_period_start and p_period_end
+     )
+    )
  )
  select count(*) into v_missing
  from eligible_users u
@@ -80,15 +92,27 @@ begin
   from public.branch_memberships bm
   where bm.branch_id=p_branch_id and bm.role::text='employee'
   union
-  select a.employee_user_id
-  from public.attendance_records a
-  where a.branch_id=p_branch_id and a.attendance_type='check_in'
-    and (a.recorded_at at time zone 'Asia/Jakarta')::date between p_period_start and p_period_end
-  union
-  select t.created_by
-  from public.pos_transactions t
-  where t.branch_id=p_branch_id and t.status='completed'
-    and t.transaction_date between p_period_start and p_period_end
+  select ps.employee_user_id
+  from public.employee_pay_settings ps
+  where ps.branch_id=p_branch_id
+    and ps.is_active
+    and ps.effective_from<=p_period_end
+    and (
+     exists(
+      select 1 from public.attendance_records a
+      where a.employee_user_id=ps.employee_user_id
+        and a.branch_id=p_branch_id
+        and a.attendance_type='check_in'
+        and (a.recorded_at at time zone 'Asia/Jakarta')::date between p_period_start and p_period_end
+     )
+     or exists(
+      select 1 from public.pos_transactions t
+      where t.created_by=ps.employee_user_id
+        and t.branch_id=p_branch_id
+        and t.status='completed'
+        and t.transaction_date between p_period_start and p_period_end
+     )
+    )
  ),
  staff as (
   select u.user_id,ps.daily_wage,ps.weekly_attendance_incentive,ps.effective_from
