@@ -22,9 +22,10 @@ Status: design record based on a read-only review of the live database and the b
 | Outlet placement | View only across all outlets; no create/edit |
 | Schedules | View only across all outlets; no create/edit |
 | Attendance | View only across all outlets; no create/edit |
-| Stock | View stock across all outlets; may record warehouse receipt (`receipt`) only |
+| Stock | View stock across all outlets; may record warehouse receipt (`receipt`) for active ingredient products only |
 | Stock adjustment/opening/outflow | No permission |
-| Stock distribution/returns | View only across all outlets; no create/edit |
+| Stock distribution/returns | View only across all outlets, including item-level transfer history; no create/edit |
+| Cash drawer sessions/reconciliation | No broad read access |
 | Payroll | No management permission unless separately approved |
 
 Global scope does not mean global administrative authority. Implement Admin as a distinct role and grant only the specific cross-outlet read/operate/submit capabilities listed above. Do not add it to `is_global_admin()` or `can_manage_branch()` as a shortcut.
@@ -42,14 +43,15 @@ Global scope does not mean global administrative authority. Implement Admin as a
 
 ## Implementation safeguards
 
-- Add operational Admin as a distinct role only after defining a role-specific authorization helper. Do not use `is_global_admin()` or `can_manage_branch()` as a shortcut.
+- The proposed implementation is tracked in PR #23 (database) and PR #24 (frontend). The new `admin` role is distinct and uses `is_operational_admin()`; it is not added to `is_global_admin()` or `can_manage_branch()`.
 - For cross-outlet reads, expose only the required datasets and columns. Do not expose KTP documents, private employee profile data, or exact attendance GPS coordinates.
-- For warehouse stock-in, use a dedicated receipt-only operation or an explicit allow-list that rejects `opening`, `adjustment_in`, and `adjustment_out` for operational Admin. Preserve audit rows in `warehouse_movements`.
+- For warehouse stock-in, operational Admin is limited to `receipt` for active ingredient products. The backend rejects `opening`, `adjustment_in`, and `adjustment_out`; audit rows are preserved in `warehouse_movements`.
 - Keep expense submission and expense approval separate. Admin submissions must remain `pending`; only Owner/authorized Manager may approve or reject.
 - Do not grant operational Admin employee-management, schedule-management, attendance-write, outlet-management, stock-adjustment, or stock-distribution capabilities.
 - Review direct table grants, RLS policies, RPC EXECUTE grants, frontend navigation, and Edge Functions together. Hiding a menu item is not authorization.
+- Attendance and schedule date filters use WIB (`Asia/Jakarta`). The safe Admin read RPCs omit exact GPS coordinates and photo paths.
 - Preserve existing memberships and records when adding the role. Test every role against active and inactive outlets before rollout.
 
 ## Release status
 
-This is documentation only. No production migration, function deployment, or Pages deployment was performed. The proposed backend implementation is tracked in PR #23 and the dependent UI integration in PR #24; both require non-production testing before release. PRs #17–#21 remain separate proposed changes.
+This is documentation only. No production migration, Edge Function deployment, or Pages deployment was performed. Backend implementation is drafted in PR #23 and dependent UI integration in PR #24. Both remain open draft PRs and require non-production testing before release. PRs #17–#21 remain separate proposed changes.
