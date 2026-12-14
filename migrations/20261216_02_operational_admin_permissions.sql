@@ -1,6 +1,8 @@
 -- Operational Admin role: narrowly scoped cross-outlet permissions.
 -- Depends on 20261216_01_add_operational_admin_role.sql having committed first.
 
+BEGIN;
+
 -- A global operational Admin is a separate role, not a global administrator.
 ALTER TABLE public.branch_memberships
   DROP CONSTRAINT IF EXISTS global_role_scope;
@@ -808,3 +810,5 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.akbms_link_employee_account_atomic(uuid,uuid,uuid,uuid,text) TO service_role;
+
+COMMIT;
