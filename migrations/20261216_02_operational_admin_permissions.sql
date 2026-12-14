@@ -201,9 +201,53 @@ FOR SELECT TO authenticated
 USING (public.is_operational_admin() AND branch_id IS NOT NULL);
 
 -- Cross-outlet read-only policies. No write policies are added by this migration.
-CREATE POLICY branches_operational_admin_read
-ON public.branches FOR SELECT TO authenticated
-USING (public.is_operational_admin());
+-- Do not grant direct SELECT on branches to operational Admin: the table
+-- contains exact latitude/longitude and geofence configuration. Use safe RPCs.
+CREATE OR REPLACE FUNCTION public.akbms_admin_read_branches()
+RETURNS TABLE(
+  id uuid,
+  branch_code text,
+  branch_name text,
+  address text,
+  is_active boolean
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+BEGIN
+  IF auth.uid() IS NULL OR NOT public.is_operational_admin() THEN
+    RAISE EXCEPTION 'Akses hanya untuk Admin operasional.';
+  END IF;
+  RETURN QUERY
+  SELECT b.id,b.branch_code,b.branch_name,b.address,b.is_active
+  FROM public.branches b
+  ORDER BY b.branch_name;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.akbms_list_pos_branches()
+RETURNS TABLE(
+  id uuid,
+  branch_name text,
+  branch_code text
+)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $function$
+  SELECT b.id,b.branch_name,b.branch_code
+  FROM public.branches b
+  WHERE public.can_operate_pos_branch(b.id)
+  ORDER BY b.branch_name;
+$function$;
+
+REVOKE ALL ON FUNCTION public.akbms_admin_read_branches() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.akbms_list_pos_branches() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_admin_read_branches() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.akbms_list_pos_branches() TO authenticated;
 
 CREATE POLICY branch_inventory_operational_admin_read
 ON public.branch_inventory FOR SELECT TO authenticated
