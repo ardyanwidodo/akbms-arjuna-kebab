@@ -52,7 +52,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Warehouse receipt for a menu product must fail for operational Admin.
 - Direct SELECT from `branches` must not expose outlet coordinates or geofence configuration to Admin; branch lists must come only from the scoped RPCs.
 - If a test Admin account has a legacy/extra branch membership, direct SELECT from `branches` must still be denied by the `branch_read` policy; the safe branch-directory RPC remains available.
-- Admin must not read `cash_sessions` / cash drawer reconciliation, `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
+- Admin must not read `cash_sessions` / cash drawer reconciliation, `employee_private_documents`, KTP storage objects, other employees' payroll, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC. Preserve only the existing self-service payroll visibility where `payroll_items.employee_user_id = auth.uid()`; this is not payroll management.
 - Admin must not create branches, assign users, edit employee records, change outlet placement, schedules, attendance, product prices, or approve expenses.
 
 ## Regression tests for other roles
@@ -72,7 +72,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Confirm attendance RPC omits GPS coordinates and photo paths.
 - Confirm RPC EXECUTE is granted to `authenticated` and not `anon`/PUBLIC.
 - Confirm all newly added RLS policies are SELECT-only except the Admin expense INSERT policy.
-- Confirm no RLS policy grants Admin SELECT on `cash_sessions`, or UPDATE, DELETE, or broad ALL access on any table. Admin SELECT on `branch_product_prices` is allowed only to support POS.
+- Confirm no RLS policy grants Admin SELECT on `cash_sessions`, other employees' payroll, or pay settings, or UPDATE, DELETE, or broad ALL access on any table. Verify any payroll row visible to Admin is restricted to `employee_user_id = auth.uid()`. Admin SELECT on `branch_product_prices` is allowed only to support POS.
 
 ## Release gate
 
