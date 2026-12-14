@@ -55,7 +55,7 @@ These migrations have not been applied to production. Run this plan only in a di
 ## Security checks
 
 - Confirm `is_operational_admin()` is not included in `is_global_admin()`, `is_global_manager()`, `can_manage_branch()`, or `is_branch_member()`.
-- Confirm only the two dedicated read RPCs expose employee directory and attendance data to Admin.
+- Confirm dedicated read RPCs expose employee directory, attendance, schedules, and direct-use stock summaries to Admin.
 - Confirm attendance RPC omits GPS coordinates and photo paths.
 - Confirm RPC EXECUTE is granted to `authenticated` and not `anon`/PUBLIC.
 - Confirm all newly added RLS policies are SELECT-only except the Admin expense INSERT policy.
