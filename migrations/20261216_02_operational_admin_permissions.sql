@@ -684,9 +684,10 @@ BEGIN
   IF p_role='admin' AND p_branch_id IS NOT NULL THEN
     RAISE EXCEPTION 'Admin operasional memiliki akses global dan tidak ditempatkan pada satu outlet.';
   END IF;
-  IF p_role<>'admin' AND p_branch_id IS NULL THEN
-    RAISE EXCEPTION 'Karyawan dan Manager Cabang harus ditempatkan pada outlet.';
+  IF p_role='employee' AND p_branch_id IS NULL THEN
+    RAISE EXCEPTION 'Kasir/Karyawan harus ditempatkan pada satu outlet.';
   END IF;
+  -- A branch_manager with NULL branch_id remains the existing global Manager scope.
   IF p_branch_id IS NOT NULL AND NOT EXISTS(
     SELECT 1 FROM public.branches WHERE id=p_branch_id AND is_active=true
   ) THEN
