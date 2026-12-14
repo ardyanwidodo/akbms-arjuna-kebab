@@ -25,6 +25,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Assigning `admin` with a non-NULL branch ID must fail.
 - Existing employee, Admin Pusat, and branch-manager assignment flows must continue to work, including global Manager (`branch_manager` with `branch_id = NULL`) account linking.
 - Duplicate memberships and duplicate employee records must remain rejected.
+- `is_operational_admin()` must return false if the linked employee record is inactive/resigned or missing, even if a stale global `admin` membership remains.
 
 ## Positive tests for operational Admin
 
@@ -65,6 +66,7 @@ These migrations have not been applied to production. Run this plan only in a di
 ## Security checks
 
 - Confirm `is_operational_admin()` is not included in `is_global_admin()`, `is_global_manager()`, `can_manage_branch()`, or `is_branch_member()`.
+- Confirm `is_operational_admin()` also requires an active linked `employee_records` row; mark the test Admin inactive and verify POS, expense, read RPC, and stock receipt access are denied.
 - Confirm dedicated read RPCs expose employee directory, attendance, schedules, and direct-use stock summaries to Admin.
 - Confirm branch-directory and POS-branch RPCs omit exact GPS coordinates and geofence configuration.
 - Confirm attendance RPC omits GPS coordinates and photo paths.
