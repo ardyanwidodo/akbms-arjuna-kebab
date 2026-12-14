@@ -40,6 +40,7 @@ Global scope does not mean global administrative authority. Implement Admin as a
 6. `akbms_get_financial_report` currently authorizes Owner and Manager, not `central_admin` or operational Admin.
 7. `akbms_admin_read_overview` is Owner/Admin Pusat only and returns broad operational information. It must not be granted to operational Admin because its payload includes personal employee data and exact attendance coordinates.
 8. `can_operate_pos_branch` currently authorizes global admins, branch managers, and employees. The inactive-branch guard is proposed separately in PR #20. Admin POS authorization should be explicit and should still reject inactive outlets.
+9. The existing `products_read_authenticated` policy uses `USING (true)`, and authenticated users have SELECT access to `products.cost_price`. This means any signed-in role may be able to read ingredient/product cost prices through the API. This is a pre-existing exposure, not a permission introduced by the operational Admin work. Restricting it requires auditing POS/COGS screens and adding a safe cost-price RPC or role-specific data path before changing column grants.
 
 ## Implementation safeguards
 
