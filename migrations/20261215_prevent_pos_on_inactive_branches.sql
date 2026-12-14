@@ -22,6 +22,9 @@ as $function$
     or exists (
       select 1
       from public.branch_memberships admin_membership
+      join public.employee_records admin_employee
+        on admin_employee.auth_user_id = admin_membership.user_id
+       and admin_employee.employment_status = 'active'
       where admin_membership.user_id = auth.uid()
         and admin_membership.branch_id is null
         and admin_membership.role::text = 'admin'
