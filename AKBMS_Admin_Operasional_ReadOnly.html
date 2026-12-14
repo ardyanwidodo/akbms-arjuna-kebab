@@ -48,7 +48,8 @@ const $=id=>document.getElementById(id);let sb;
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const table=(rows,heads)=>rows.length?'<table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table>':'<p class="muted">Belum ada data.</p>';
 const dateStr=d=>{const x=new Date(d);return Number.isNaN(x.getTime())?esc(d):x.toLocaleString('id-ID')};
-const localDate=d=>{const x=new Date(d.getTime()-d.getTimezoneOffset()*60000);return x.toISOString().slice(0,10)};
+const localDate=d=>d.toISOString().slice(0,10);
+const jakartaToday=()=>new Date(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())+'T12:00:00Z');
 function status(t,e){$('msg').textContent=t;$('msg').className='msg'+(e?' err':'')}
 async function load(){
  status('Memuat data lintas outlet…');
@@ -56,9 +57,9 @@ async function load(){
  const {data:roles,error:roleError}=await sb.from('branch_memberships').select('role,branch_id').eq('user_id',session.user.id);
  if(roleError)throw roleError;
  if(!(roles||[]).some(x=>x.role==='admin'&&x.branch_id===null))throw Error('Halaman ini khusus Admin operasional.');
- const today=new Date(),from30=new Date(today);from30.setDate(today.getDate()-29);
- const fromSchedule=new Date(today);fromSchedule.setDate(today.getDate()-7);
- const toSchedule=new Date(today);toSchedule.setDate(today.getDate()+30);
+ const today=jakartaToday(),from30=new Date(today);from30.setUTCDate(today.getUTCDate()-29);
+ const fromSchedule=new Date(today);fromSchedule.setUTCDate(today.getUTCDate()-7);
+ const toSchedule=new Date(today);toSchedule.setUTCDate(today.getUTCDate()+30);
  const [br,em,at,sc,bi,wi,du,pr,tr]=await Promise.all([
   sb.from('branches').select('id,branch_name,branch_code,address,is_active').order('branch_name'),
   sb.rpc('akbms_admin_read_employee_directory'),
