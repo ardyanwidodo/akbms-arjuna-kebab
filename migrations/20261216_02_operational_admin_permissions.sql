@@ -209,7 +209,11 @@ CREATE POLICY branch_inventory_operational_admin_read
 ON public.branch_inventory FOR SELECT TO authenticated
 USING (public.is_operational_admin());
 
--- Branch-specific pricing is not part of the operational Admin read scope.
+-- POS requires branch-specific sale prices. Admin may read prices to ring sales,
+-- but receives no INSERT/UPDATE/DELETE permission on this table.
+CREATE POLICY branch_prices_operational_admin_pos_read
+ON public.branch_product_prices FOR SELECT TO authenticated
+USING (public.is_operational_admin());
 
 -- Cash sessions are intentionally excluded: operational Admin may use POS,
 -- but does not receive broad visibility into cash drawer reconciliation.
@@ -302,7 +306,6 @@ CREATE OR REPLACE FUNCTION public.akbms_admin_read_employee_directory()
 RETURNS TABLE(
   employee_id uuid,
   full_name text,
-  phone text,
   position_name text,
   branch_id uuid,
   branch_name text,
@@ -319,7 +322,7 @@ BEGIN
   END IF;
 
   RETURN QUERY
-  SELECT er.id,er.full_name,er.phone,er.position_name,er.branch_id,b.branch_name,er.employment_status
+  SELECT er.id,er.full_name,er.position_name,er.branch_id,b.branch_name,er.employment_status
   FROM public.employee_records er
   LEFT JOIN public.branches b ON b.id=er.branch_id
   ORDER BY er.full_name;
