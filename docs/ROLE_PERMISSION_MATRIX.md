@@ -52,6 +52,8 @@ Global scope does not mean global administrative authority. Implement Admin as a
 - Do not grant operational Admin employee-management, schedule-management, attendance-write, outlet-management, stock-adjustment, or stock-distribution capabilities.
 - Review direct table grants, RLS policies, RPC EXECUTE grants, frontend navigation, and Edge Functions together. Hiding a menu item is not authorization.
 - Attendance and schedule date filters use WIB (`Asia/Jakarta`). The safe Admin read RPCs omit exact GPS coordinates and photo paths.
+- The operational Admin authorization helper requires an active linked employee record; stale memberships stop granting operational access when the employee record is inactive or resigned.
+- Payroll remains outside Admin management access. Existing employee self-service visibility is limited to that Admin's own payroll rows, if any; other employees' payroll and pay settings remain restricted.
 - Admin branch lists use a safe RPC that omits latitude, longitude, and geofence settings. The `branch_read` RLS policy also explicitly excludes operational Admin from direct branch-table reads, including accounts with a legacy/extra branch membership.
 - Employee invitation creation and onboarding reject email addresses already present in `employee_records` to avoid duplicate employee rows; Owner should link existing records through Data Master.
 - Preserve existing memberships and records when adding the role. Test every role against active and inactive outlets before rollout.
