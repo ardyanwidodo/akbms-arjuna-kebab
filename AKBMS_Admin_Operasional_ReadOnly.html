@@ -15,9 +15,10 @@ a{color:#176b43;text-decoration:none;font-weight:700}.pill{display:inline-block;
 .card{background:#fff;border:1px solid #e1e7df;border-radius:13px;padding:14px;margin:12px 0}
 .metric{font-size:27px;font-weight:800;margin-top:5px}.metric-label{font-size:12px;color:#6d776f}
 .scroll{overflow:auto}table{width:100%;border-collapse:collapse;min-width:620px}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid #edf0ec;font-size:12px}th{color:#718076}
-.msg{padding:11px;background:#edf8f0;color:#176b43;border-radius:9px;margin:12px 0;font-size:12px}.err{background:#fff0ed;color:#96351f}
+ .msg{padding:11px;background:#edf8f0;color:#176b43;border-radius:9px;margin:12px 0;font-size:12px}.err{background:#fff0ed;color:#96351f}
+.receipt-form{grid-template-columns:2fr 1fr 2fr auto;align-items:end}.receipt-form label{display:block;font-size:12px;color:#6d776f;margin-bottom:5px}.receipt-form input,.receipt-form select{width:100%;padding:10px;border:1px solid #ccd6cd;border-radius:8px;font:inherit}
 button{border:0;border-radius:9px;background:#edf3ee;color:#176b43;padding:9px 12px;font-weight:700}
-@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding:12px}}
+@media(max-width:650px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.receipt-form{grid-template-columns:1fr 1fr}.wrap{padding:12px}}
 </style>
 </head>
 <body>
@@ -35,7 +36,7 @@ button{border:0;border-radius:9px;background:#edf3ee;color:#176b43;padding:9px 1
  <section class="card"><h2>Absensi 30 hari terakhir — baca saja</h2><div class="muted">Koordinat GPS persis dan jalur file foto tidak ditampilkan.</div><div id="attendance" class="scroll"></div></section>
  <section class="card"><h2>Jadwal kerja — baca saja</h2><div id="schedules" class="scroll"></div></section>
  <section class="card"><h2>Stok outlet — baca saja</h2><div id="branchStock" class="scroll"></div></section>
- <section class="card"><h2>Stok gudang</h2><div class="muted">Admin hanya dapat mencatat penerimaan barang dari pemasok. Penyesuaian, pengurangan, dan distribusi stok tidak tersedia.</div><div id="warehouseStock" class="scroll"></div><form id="receiptForm" class="grid" style="grid-template-columns:2fr 1fr 2fr auto;align-items:end"><div><label for="receiptProduct">Produk</label><select id="receiptProduct" required></select></div><div><label for="receiptQty">Jumlah masuk</label><input id="receiptQty" type="number" min="0.001" step="0.001" required></div><div><label for="receiptNotes">Catatan pemasok / bukti</label><input id="receiptNotes" maxlength="250"></div><div><button id="receiptSave" type="submit">Catat masuk</button></div></form><div class="muted" id="receiptMsg"></div></section>
+ <section class="card"><h2>Stok gudang</h2><div class="muted">Admin hanya dapat mencatat penerimaan barang dari pemasok. Penyesuaian, pengurangan, dan distribusi stok tidak tersedia.</div><div id="warehouseStock" class="scroll"></div><form id="receiptForm" class="grid receipt-form"><div><label for="receiptProduct">Produk</label><select id="receiptProduct" required></select></div><div><label for="receiptQty">Jumlah masuk</label><input id="receiptQty" type="number" min="0.001" step="0.001" required></div><div><label for="receiptNotes">Catatan pemasok / bukti</label><input id="receiptNotes" maxlength="250"></div><div><button id="receiptSave" type="submit">Catat masuk</button></div></form><div class="muted" id="receiptMsg"></div></section>
  <section class="card"><h2>Stok bahan direct-use — baca saja</h2><div id="directUseStock" class="scroll"></div></section>
  <section class="card"><h2>Riwayat distribusi — baca saja</h2><div id="transfers" class="scroll"></div></section>
 </section>
