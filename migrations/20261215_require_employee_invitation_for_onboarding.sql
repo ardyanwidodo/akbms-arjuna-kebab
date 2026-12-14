@@ -46,6 +46,13 @@ begin
    raise exception 'Undangan karyawan tidak ditemukan, sudah kedaluwarsa, atau tidak cocok dengan akun ini. Hubungi Owner.';
  end if;
 
+ if exists (
+   select 1 from public.employee_records
+   where lower(email) = v_email
+ ) then
+   raise exception 'Email ini sudah tercatat pada data karyawan. Hubungi Owner agar akun baru dihubungkan ke data karyawan yang sudah ada.';
+ end if;
+
  if nullif(trim(coalesce(p_full_name,'')),'') is null then
    raise exception 'Nama lengkap wajib diisi.';
  end if;
