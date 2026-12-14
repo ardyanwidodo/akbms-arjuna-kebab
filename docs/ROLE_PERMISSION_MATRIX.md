@@ -51,6 +51,7 @@ Global scope does not mean global administrative authority. Implement Admin as a
 - Keep expense submission and expense approval separate. Admin submissions must remain `pending`; only Owner/authorized Manager may approve or reject.
 - Do not grant operational Admin employee-management, schedule-management, attendance-write, outlet-management, stock-adjustment, or stock-distribution capabilities.
 - Review direct table grants, RLS policies, RPC EXECUTE grants, frontend navigation, and Edge Functions together. Hiding a menu item is not authorization.
+- POS transaction history/report reads require authenticated SELECT grants on the POS header/detail tables in addition to RLS; keep anonymous/PUBLIC SELECT revoked and verify cross-outlet isolation.
 - Attendance and schedule date filters use WIB (`Asia/Jakarta`). The safe Admin read RPCs omit exact GPS coordinates and photo paths.
 - The operational Admin authorization helper requires an active linked employee record; stale memberships stop granting operational access when the employee record is inactive or resigned.
 - Payroll remains outside Admin management access. Existing employee self-service visibility is limited to that Admin's own payroll rows, if any; other employees' payroll and pay settings remain restricted.
