@@ -414,6 +414,12 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM public.products WHERE id=p_product_id AND is_active=true) THEN
     RAISE EXCEPTION 'Produk tidak ditemukan atau tidak aktif.';
   END IF;
+  IF v_is_admin AND NOT v_can_manage AND NOT EXISTS(
+    SELECT 1 FROM public.products
+    WHERE id=p_product_id AND is_active=true AND product_type='ingredient'
+  ) THEN
+    RAISE EXCEPTION 'Admin operasional hanya boleh menerima stok bahan baku.';
+  END IF;
 
   SELECT COALESCE(quantity,0) INTO v_current
   FROM public.warehouse_inventory
