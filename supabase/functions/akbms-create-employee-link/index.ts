@@ -8,7 +8,7 @@ const cors = {
   "Vary": "Origin"
 };
 const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 function hex(bytes: Uint8Array) {
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
