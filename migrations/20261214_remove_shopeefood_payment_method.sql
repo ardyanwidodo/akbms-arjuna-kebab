@@ -44,4 +44,26 @@ begin
 end
 $migration$;
 
+-- Keep the daily-sales RPC allow-list in sync with its table constraint.
+do $migration$
+declare
+  v_definition text;
+begin
+  select pg_get_functiondef(
+    'public.akbms_submit_daily_sales(uuid,date,jsonb,jsonb,text)'::regprocedure
+  ) into v_definition;
+
+  if position('SHOPEEFOOD' in v_definition) = 0 then
+    raise exception 'Expected SHOPEEFOOD allow-list entry was not found in daily-sales RPC; aborting migration.';
+  end if;
+
+  v_definition := replace(v_definition, ',''SHOPEEFOOD''', '');
+  if position('SHOPEEFOOD' in v_definition) > 0 then
+    raise exception 'SHOPEEFOOD remains in daily-sales RPC after replacement; aborting migration.';
+  end if;
+
+  execute v_definition;
+end
+$migration$;
+
 commit;
