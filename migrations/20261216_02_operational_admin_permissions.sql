@@ -725,11 +725,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Hanya Owner yang dapat menghubungkan akun karyawan.';
   END IF;
-  IF p_role NOT IN ('employee','branch_manager','admin') THEN
+  IF p_role NOT IN ('employee','branch_manager','central_admin','admin') THEN
     RAISE EXCEPTION 'Peran pengaitan akun tidak valid.';
   END IF;
-  IF p_role='admin' AND p_branch_id IS NOT NULL THEN
-    RAISE EXCEPTION 'Admin operasional memiliki akses global dan tidak ditempatkan pada satu outlet.';
+  IF p_role IN ('central_admin','admin') AND p_branch_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Admin global tidak ditempatkan pada satu outlet.';
   END IF;
   IF p_role='employee' AND p_branch_id IS NULL THEN
     RAISE EXCEPTION 'Kasir/Karyawan harus ditempatkan pada satu outlet.';
