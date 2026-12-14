@@ -135,8 +135,8 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
       <div class="wide"><label for="employeeUid">Supabase User UID *</label><input id="employeeUid" required placeholder="UUID dari Authentication → Users"></div>
       <div><label for="employeeName">Nama karyawan *</label><input id="employeeName" required maxlength="120" placeholder="Nama lengkap"></div>
       <div><label for="employeePhone">Nomor telepon</label><input id="employeePhone" maxlength="30" placeholder="08xxxxxxxxxx"></div>
-      <div><label for="employeeBranch">Cabang *</label><select id="employeeBranch" required><option value="">Pilih cabang</option></select></div>
-      <div><label for="employeeRole">Peran *</label><select id="employeeRole" required><option value="employee">Karyawan</option><option value="branch_manager">Manajer cabang</option></select></div>
+      <div id="employeeBranchWrap"><label for="employeeBranch">Cabang *</label><select id="employeeBranch" required><option value="">Pilih cabang</option></select></div>
+      <div><label for="employeeRole">Peran *</label><select id="employeeRole" required><option value="employee">Karyawan</option><option value="branch_manager">Manajer cabang</option><option value="admin">Admin operasional (semua outlet)</option></select></div>
       <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap">
        <button id="saveEmployeeBtn" class="btn-green" type="submit">Simpan penugasan</button>
        <button id="cancelEmployeeBtn" class="btn-light" type="button">Batal</button>
@@ -364,7 +364,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   $('employeeBranch').innerHTML='<option value="">Pilih cabang</option>'+(data||[]).map(b=>`<option value="${escapeHtml(b.id)}">${escapeHtml(b.branch_name)} (${escapeHtml(b.branch_code)})</option>`).join('');
  }
  async function loadEmployees(){
-  const {data:members,error}=await sb.from('branch_memberships').select('id,user_id,branch_id,role').in('role',['employee','branch_manager']).order('created_at',{ascending:false});
+  const {data:members,error}=await sb.from('branch_memberships').select('id,user_id,branch_id,role').in('role',['employee','branch_manager','admin']).order('created_at',{ascending:false});
   if(error)throw new Error('Daftar penugasan: '+error.message);
   const rows=members||[];
   const userIds=[...new Set(rows.map(x=>x.user_id))];
@@ -385,7 +385,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
   if(!rows.length){$('employeeTable').innerHTML='<div class="empty">Belum ada karyawan atau manajer yang ditempatkan. Gunakan tombol Tambah penugasan.</div>';return}
   const body=rows.map(m=>{
    const p=pm.get(m.user_id)||{},b=bm.get(m.branch_id)||{};
-   return `<tr><td><strong>${escapeHtml(p.full_name||'Profil belum ada')}</strong><br><small>${escapeHtml(m.user_id)}</small></td><td>${escapeHtml(b.branch_name||'Cabang tidak ditemukan')}</td><td>${m.role==='branch_manager'?'Manajer cabang':'Karyawan'}</td><td>${p.is_active===false?'Nonaktif':'Aktif'}</td></tr>`;
+   return `<tr><td><strong>${escapeHtml(p.full_name||'Profil belum ada')}</strong><br><small>${escapeHtml(m.user_id)}</small></td><td>${m.role==='admin'?'Semua outlet':escapeHtml(b.branch_name||'Cabang tidak ditemukan')}</td><td>${m.role==='admin'?'Admin operasional':m.role==='branch_manager'?'Manajer cabang':'Karyawan'}</td><td>${p.is_active===false?'Nonaktif':'Aktif'}</td></tr>`;
   }).join('');
   $('employeeTable').innerHTML='<div class="table-wrap"><table><thead><tr><th>Nama / UID</th><th>Cabang</th><th>Peran</th><th>Status profil</th></tr></thead><tbody>'+body+'</tbody></table></div>';
  }
@@ -396,12 +396,12 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
    p_user_id:$('employeeUid').value.trim(),
    p_full_name:$('employeeName').value.trim(),
    p_phone:$('employeePhone').value.trim()||null,
-   p_branch_id:$('employeeBranch').value,
+   p_branch_id:$('employeeRole').value==='admin'?null:$('employeeBranch').value,
    p_role:$('employeeRole').value
   };
   const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if(!uuid.test(payload.p_user_id)){showMsg('employeeMsg','User UID harus berupa UUID yang valid.','err');return}
-  if(!payload.p_branch_id){showMsg('employeeMsg','Pilih cabang terlebih dahulu.','err');return}
+  if(payload.p_role!=='admin'&&!payload.p_branch_id){showMsg('employeeMsg','Pilih cabang terlebih dahulu.','err');return}
   const btn=$('saveEmployeeBtn');btn.disabled=true;btn.textContent='Menyimpan…';
   try{
    const {data,error}=await sb.rpc('akbms_assign_employee',payload);
@@ -571,6 +571,7 @@ input{width:100%;padding:12px;border:1px solid #ccd6cd;border-radius:9px;margin:
  $('addEmployeeBtn').addEventListener('click',async()=>{try{await loadEmployeeBranchOptions();$('employeeFormWrap').hidden=false;$('employeeFormWrap').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){showMsg('employeeMsg',e.message,'err')}});
  $('cancelEmployeeBtn').addEventListener('click',resetEmployeeForm);
  $('employeeForm').addEventListener('submit',saveEmployee);
+ $('employeeRole').addEventListener('change',()=>{const isGlobalAdmin=$('employeeRole').value==='admin';$('employeeBranchWrap').hidden=isGlobalAdmin;$('employeeBranch').required=!isGlobalAdmin;if(isGlobalAdmin)$('employeeBranch').value='';});
  $('addScheduleBtn').addEventListener('click',async()=>{try{await loadScheduleBranchOptions();$('scheduleDate').value=todayLocal();$('scheduleFormWrap').hidden=false;$('scheduleFormWrap').scrollIntoView({behavior:'smooth',block:'center'})}catch(e){showMsg('scheduleMsg',e.message,'err')}});
  $('cancelScheduleBtn').addEventListener('click',resetScheduleForm);
  $('scheduleBranch').addEventListener('change',async()=>{try{await loadScheduleEmployeeOptions($('scheduleBranch').value)}catch(e){showMsg('scheduleMsg',e.message,'err')}});
