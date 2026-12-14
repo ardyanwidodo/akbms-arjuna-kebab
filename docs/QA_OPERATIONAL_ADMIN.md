@@ -36,7 +36,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Read attendance through `akbms_admin_read_attendance`; verify the response contains no latitude, longitude, or photo storage path, and that date boundaries are interpreted in WIB (`Asia/Jakarta`).
 - Verify schedule and attendance date ranges behave correctly around midnight UTC / early morning WIB.
 - Submit an operational expense against any active outlet. Verify it is created by the Admin and starts in `pending` status.
-- Record warehouse stock movement with movement type `receipt` only.
+- Record warehouse stock movement with movement type `receipt` only, and only for active ingredient products.
 
 ## Negative tests for operational Admin
 
@@ -45,6 +45,7 @@ These migrations have not been applied to production. Run this plan only in a di
 - Expense approval/rejection through `akbms_review_operational_expense` must fail.
 - Expense insertion with another user's `created_by`, non-pending status, prefilled approval fields, NULL branch, or inactive branch must fail.
 - Warehouse movement types `opening`, `adjustment_in`, and `adjustment_out` must fail.
+- Warehouse receipt for a menu product must fail for operational Admin.
 - Admin must not read `cash_sessions` / cash drawer reconciliation, `employee_private_documents`, KTP storage objects, payroll tables, employee pay settings, unrestricted profiles, or the Owner/Admin Pusat overview RPC.
 - Admin must not create branches, assign users, edit employee records, change outlet placement, schedules, attendance, product prices, or approve expenses.
 
