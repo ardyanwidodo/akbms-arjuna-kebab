@@ -455,3 +455,12 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.akbms_adjust_warehouse_stock(uuid,text,numeric,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.akbms_adjust_warehouse_stock(uuid,text,numeric,text) TO authenticated;
+
+-- Direct-use stock movement records are visible to Admin but remain read-only.
+CREATE POLICY branch_direct_use_allocations_operational_admin_read
+ON public.branch_direct_use_allocations FOR SELECT TO authenticated
+USING (public.is_operational_admin());
+
+CREATE POLICY branch_direct_use_receipts_operational_admin_read
+ON public.branch_direct_use_receipts FOR SELECT TO authenticated
+USING (public.is_operational_admin());
