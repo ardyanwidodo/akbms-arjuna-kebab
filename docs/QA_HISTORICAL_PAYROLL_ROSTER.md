@@ -1,7 +1,7 @@
 # QA — Historical employee roster in branch payroll
 
 ## Scope
-Branch payroll must not lose an employee's earned wages merely because their current branch assignment changed after the payroll period. The current assignment table is mutable, so this migration uses current employee memberships plus active branch-specific pay settings with attendance or completed POS sales in the selected period.
+Branch and central payroll must not lose an employee's earned wages merely because their current role or branch assignment changed after the payroll period. The current assignment table is mutable, so this migration uses current memberships plus active, scoped pay settings with attendance or completed POS sales in the selected period.
 
 ## Required tests in a non-production database
 
@@ -14,6 +14,8 @@ Branch payroll must not lose an employee's earned wages merely because their cur
 | Current employee has no applicable active pay setting | Payroll generation fails with a missing-pay-configuration message |
 | Former employee has no retained active branch pay setting | Not inferred as an employee from attendance/sales alone; Owner must review historical pay setup |
 | Same employee has multiple active pay settings for one branch | Latest effective_from not later than period end is selected, as in the current payroll model |
+| Manager/Admin Pusat changes role after working in the period, with active central pay settings and attendance or completed POS sales in the period | Included in central payroll |
+| Employee pay settings are used as a source for central payroll | Not included; branch and central pay settings remain separate scopes |
 
 ## Important existing calculation behavior
 - Attendance days are counted by distinct WIB calendar date and check_in records only.
@@ -27,6 +29,6 @@ Branch payroll must not lose an employee's earned wages merely because their cur
 - No production data is changed by this PR.
 
 ## Safety and rollout
-- Migration is transactional and replaces only akbms_generate_payroll(uuid,date,date,text).
+- Migration is transactional and replaces akbms_generate_payroll(uuid,date,date,text) and akbms_generate_central_payroll(date,date,text).
 - Apply and test only in a non-production database before production rollout.
 - Do not generate or approve payroll as part of QA using real employee data.
