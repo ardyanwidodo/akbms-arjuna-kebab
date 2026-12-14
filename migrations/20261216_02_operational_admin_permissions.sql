@@ -386,6 +386,9 @@ BEGIN
 END;
 $function$;
 
+REVOKE ALL ON FUNCTION public.akbms_admin_read_employee_directory() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.akbms_admin_read_employee_directory() TO authenticated;
+
 CREATE OR REPLACE FUNCTION public.akbms_admin_read_attendance(
   p_from date DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date - 30),
   p_to date DEFAULT (now() AT TIME ZONE 'Asia/Jakarta')::date
