@@ -52,4 +52,4 @@ Global scope does not mean global administrative authority. Implement Admin as a
 
 ## Release status
 
-This is documentation only. No production migration, function deployment, or Pages deployment was performed. PRs #17–#21 remain separate proposed changes and must be reviewed and tested before release.
+This is documentation only. No production migration, function deployment, or Pages deployment was performed. The proposed backend implementation is tracked in PR #23 and the dependent UI integration in PR #24; both require non-production testing before release. PRs #17–#21 remain separate proposed changes.
