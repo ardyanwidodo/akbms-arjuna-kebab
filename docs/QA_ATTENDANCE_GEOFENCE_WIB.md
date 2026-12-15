@@ -1,7 +1,7 @@
 # QA — Attendance geofence and WIB date handling
 
 ## Scope
-This change hardens employee/cashier check-in so the 100m outlet geofence cannot be bypassed by leaving the outlet geofence disabled or its coordinates unset. It also makes attendance and schedule date boundaries explicitly use Asia/Jakarta (WIB), independent of the device timezone.
+This change hardens employee/cashier check-in so the 100m outlet geofence cannot be bypassed by leaving the outlet geofence disabled or its coordinates unset. It also makes attendance and schedule date boundaries explicitly use Asia/Jakarta (WIB), independent of the device timezone, in the employee, manager-schedule, and Owner attendance modules.
 
 ## Preconditions
 - Apply the migration only in a non-production test database first.
@@ -26,7 +26,7 @@ This change hardens employee/cashier check-in so the 100m outlet geofence cannot
 | Employee checks in twice on the same WIB calendar date, including across two outlets | Second check-in rejected |
 | Employee supplies a schedule ID belonging to another employee, outlet, or date | Rejected |
 | Employee checks in without a schedule ID | Accepted if other attendance requirements pass; schedules remain flexible |
-| Device timezone is changed away from WIB | Schedule list, schedule matching, and today's attendance history still use WIB |
+| Device timezone is changed away from WIB | Employee schedule list, Manager schedule form, Owner schedule form, dashboard counts, and attendance history still use WIB |
 | Check-in occurs near 00:00 WIB | It is grouped into the correct WIB business date |
 
 ## Production configuration audit (read-only, 2026-12-15)
