@@ -1,7 +1,7 @@
 # QA — Central payroll self-service access
 
 ## Scope
-Allow a Manager Cabang or Admin Pusat who is included in a central payroll run to read only their own payroll detail and the associated run header. Owner retains full central payroll visibility. This change adds no write privileges and does not expose central pay-setting tables.
+Allow a Manager Cabang or Admin Pusat who is included in a central payroll run to read only their own payroll detail and the associated run header. The central payroll page also provides a read-only self-service view for these roles. Owner retains full central payroll visibility and management controls. This change adds no write privileges and does not expose central pay-setting tables.
 
 ## Required tests in a non-production database
 
@@ -11,6 +11,8 @@ Allow a Manager Cabang or Admin Pusat who is included in a central payroll run t
 | Manager Cabang included in a central payroll run selects central_payroll_items | Only rows where employee_user_id equals auth.uid() are visible |
 | Admin Pusat included in a central payroll run selects central_payroll_items | Only their own rows are visible |
 | Manager/Admin Pusat selects central_payroll_runs | Only run headers containing their own payroll item are visible |
+| Manager/Admin Pusat opens AKBMS_Penggajian_Pusat.html | Only their own central payroll history and detail are shown; period generation, staff list, pay settings, approval and payment controls are hidden |
+| Owner opens AKBMS_Penggajian_Pusat.html | Existing full management interface remains available |
 | Manager/Admin Pusat attempts to select another employee's central payroll item by ID | Zero rows returned by RLS |
 | Manager/Admin Pusat attempts direct INSERT/UPDATE/DELETE on central payroll tables | Denied; no write policy or authenticated write grant is added |
 | Operational Admin (role admin) with no central payroll item selects central payroll tables | No rows visible; role does not imply central payroll membership |
@@ -25,5 +27,6 @@ Allow a Manager Cabang or Admin Pusat who is included in a central payroll run t
 
 ## Safety and rollout
 - Transactional policy-only migration; no data is changed.
+- Static JavaScript syntax check passed for AKBMS_Penggajian_Pusat.html.
 - No production migration or deployment is performed by this PR.
 - Validate all positive and negative role tests before release.
