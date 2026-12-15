@@ -46,7 +46,7 @@ begin
       select 1 from public.employee_pay_settings older
       where older.employee_user_id=newer.employee_user_id
         and older.branch_id=p_branch_id
-        and older.effective_from<=p_period_start
+        and older.effective_from<newer.effective_from
     )
     and (
       exists(select 1 from public.branch_memberships bm
@@ -255,7 +255,7 @@ begin
     and exists(
       select 1 from public.central_employee_pay_settings older
       where older.employee_user_id=newer.employee_user_id
-        and older.effective_from<=p_period_start
+        and older.effective_from<newer.effective_from
     )
     and (
       exists(select 1 from public.branch_memberships bm
