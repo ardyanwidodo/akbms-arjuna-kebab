@@ -65,6 +65,16 @@ The production POS table currently contains zero transactions, so no existing pr
 
 If the second rule is intended, add a server-validated shift/employee attribution field; never trust a freely supplied client user ID.
 
+
+### 7. Attendance/geofence migrations also replace the same authorization RPC
+
+- PR #16 migration `20261213000600_active_attendance_authorization.sql` adds the required `private.akbms_actor_is_active()` check to `akbms_record_attendance`.
+- PR #16 migration `20261213001300_enforce_cashier_geofence.sql` preserves that active-account check and requires the cashier geofence to be enabled, coordinates to exist, and radius to equal exactly 100m.
+- PR #25 migration `20261215_02_enforce_cashier_attendance_geofence.sql` replaces the same `akbms_record_attendance` function and adds/updates `enforce_attendance_geofence()` with GPS accuracy validation. However, its replacement RPC does not call `private.akbms_actor_is_active()`, and it does not enforce that the configured radius is exactly 100m.
+- If PR #25 is applied after PR #16 as written, the later function body can remove the active-profile gate introduced by PR #16. This is an authorization regression, not merely a duplicate migration.
+
+**Required action:** create one final attendance migration that combines the active-profile/employment-status check, active outlet and own-photo validation, exact 100m cashier geofence, GPS accuracy and distance checks, schedule/date validation, one-check-in-per-WIB-day protection, and the trigger defense-in-depth. Verify the existing trigger is retained and its function search path remains hardened. Add tests for inactive profiles and resigned employees as well as geofence-positive/negative cases.
+
 ## Recommended integration order
 
 1. Use PR #16 as the security foundation, but keep it Draft while reconciling its onboarding and Admin implementations with later PRs.
