@@ -11,7 +11,7 @@ Allow a Manager Cabang or Admin Pusat who is included in a central payroll run t
 | Manager Cabang included in a central payroll run selects central_payroll_items | Only rows where employee_user_id equals auth.uid() are visible |
 | Admin Pusat included in a central payroll run selects central_payroll_items | Only their own rows are visible |
 | Manager/Admin Pusat selects central_payroll_runs | Only run headers containing their own payroll item are visible |
-| Manager/Admin Pusat opens AKBMS_Penggajian_Pusat.html | Only their own central payroll history and detail are shown; period generation, staff list, pay settings, approval and payment controls are hidden |
+| Manager/Admin Pusat opens AKBMS_Penggajian_Pusat.html from the main menu | Menu link is visible; only their own central payroll history and detail are shown; period generation, staff list, pay settings, approval and payment controls are hidden |
 | Owner opens AKBMS_Penggajian_Pusat.html | Existing full management interface remains available |
 | Manager/Admin Pusat attempts to select another employee's central payroll item by ID | Zero rows returned by RLS |
 | Manager/Admin Pusat attempts direct INSERT/UPDATE/DELETE on central payroll tables | Denied; no write policy or authenticated write grant is added |
@@ -27,6 +27,6 @@ Allow a Manager Cabang or Admin Pusat who is included in a central payroll run t
 
 ## Safety and rollout
 - Transactional policy-only migration; no data is changed.
-- Static JavaScript syntax check passed for AKBMS_Penggajian_Pusat.html.
+- Static JavaScript syntax check passed for AKBMS_Penggajian_Pusat.html and AKBMS_Menu_Utama_Sederhana.html.
 - No production migration or deployment is performed by this PR.
 - Validate all positive and negative role tests before release.
