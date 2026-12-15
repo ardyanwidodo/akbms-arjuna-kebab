@@ -1,0 +1,56 @@
+name: Attendance geofence accuracy regression tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*attendance_geofence_accuracy_guard.sql"
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "supabase/migrations/*active_attendance_authorization.sql"
+      - "supabase/migrations/*enforce_cashier_geofence.sql"
+      - "tests/attendance-geofence-accuracy.test.sql"
+      - "tests/active-attendance-authorization.setup.sql"
+      - ".github/workflows/attendance-geofence-accuracy.yml"
+  push:
+    branches:
+      - fix/attendance-geofence-active-accuracy
+    paths:
+      - "supabase/migrations/*attendance_geofence_accuracy_guard.sql"
+      - "tests/attendance-geofence-accuracy.test.sql"
+      - ".github/workflows/attendance-geofence-accuracy.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create minimal Supabase-compatible attendance schema
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-attendance-authorization.setup.sql
+      - name: Apply active-profile authorization helper
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
+      - name: Apply attendance active-profile guard
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000600_active_attendance_authorization.sql
+      - name: Apply exact 100m cashier geofence
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001300_enforce_cashier_geofence.sql
+      - name: Apply combined GPS accuracy and authorization guard
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261216003400_attendance_geofence_accuracy_guard.sql
+      - name: Run attendance geofence regression tests
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/attendance-geofence-accuracy.test.sql
