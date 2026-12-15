@@ -1,0 +1,29 @@
+name: Operational Admin safe read contract tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*admin_safe_read_surfaces.sql"
+      - "tests/operational-admin-safe-read-contract.test.mjs"
+      - ".github/workflows/operational-admin-safe-read-contract.yml"
+  push:
+    branches:
+      - fix/operational-admin-safe-read-surfaces
+    paths:
+      - "supabase/migrations/*admin_safe_read_surfaces.sql"
+      - "tests/operational-admin-safe-read-contract.test.mjs"
+      - ".github/workflows/operational-admin-safe-read-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  safe-read-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify operational Admin safe read boundaries
+        run: node --test tests/operational-admin-safe-read-contract.test.mjs
