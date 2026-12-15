@@ -16,6 +16,8 @@ Branch and central payroll must not lose an employee's earned wages merely becau
 | Existing employee has a new active pay setting effective mid-period | Payroll generation is rejected with a clear message; it must not silently use the new rate for all days |
 | New employee's first pay setting starts mid-period | Allowed; their first attendance date is not before their first effective pay setting |
 | New rate starts on the first day of the payroll period | Allowed |
+| Owner schedules a future rate effective next month before generating this month's payroll; old central setting is now marked inactive | Current month payroll still selects the historical rate effective during that month |
+| Existing employee has a mid-period rate change and a later future rate has also been entered (making the mid-period row inactive) | Payroll is still blocked for the period containing the mid-period change |
 | Same employee has multiple active pay settings for one branch but no rate change inside the selected period | The latest rate effective on/before period start is used for the period |
 | Manager/Admin Pusat changes role after working in the period, with active central pay settings and attendance or completed POS sales in the period | Included in central payroll |
 | Employee pay settings are used as a source for central payroll | Not included; branch and central pay settings remain separate scopes |
