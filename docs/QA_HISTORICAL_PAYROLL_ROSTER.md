@@ -14,7 +14,8 @@ Branch and central payroll must not lose an employee's earned wages merely becau
 | Current employee has no applicable active pay setting | Payroll generation fails with a missing-pay-configuration message |
 | Former employee has no retained active branch pay setting | Not inferred as an employee from attendance/sales alone; Owner must review historical pay setup |
 | Existing employee has a new active pay setting effective mid-period | Payroll generation is rejected with a clear message; it must not silently use the new rate for all days |
-| New employee's first pay setting starts mid-period | Allowed; their first attendance date is not before their first effective pay setting |
+| New employee's only/first pay setting starts mid-period | Allowed; their first attendance date is not before their first effective pay setting |
+| Employee has a second pay setting effective later in the same payroll period, even if their first setting also started mid-period | Payroll generation is rejected; multiple effective rates in one period are not silently collapsed |
 | New rate starts on the first day of the payroll period | Allowed |
 | Owner schedules a future rate effective next month before generating this month's payroll; old central setting is now marked inactive | Current month payroll still selects the historical rate effective during that month |
 | Existing employee has a mid-period rate change and a later future rate has also been entered (making the mid-period row inactive) | Payroll is still blocked for the period containing the mid-period change |
