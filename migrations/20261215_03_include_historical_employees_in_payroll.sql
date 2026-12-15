@@ -36,6 +36,36 @@ begin
   raise exception 'Penggajian untuk periode ini sudah dibuat.';
  end if;
 
+ if exists(
+  select 1
+  from public.employee_pay_settings newer
+  where newer.branch_id=p_branch_id
+    and newer.is_active
+    and newer.effective_from>p_period_start
+    and newer.effective_from<=p_period_end
+    and exists(
+      select 1 from public.employee_pay_settings older
+      where older.employee_user_id=newer.employee_user_id
+        and older.branch_id=p_branch_id
+        and older.effective_from<=p_period_start
+    )
+    and (
+      exists(select 1 from public.branch_memberships bm
+        where bm.user_id=newer.employee_user_id
+          and bm.branch_id=p_branch_id and bm.role::text='employee')
+      or exists(select 1 from public.attendance_records a
+        where a.employee_user_id=newer.employee_user_id
+          and a.branch_id=p_branch_id and a.attendance_type='check_in'
+          and (a.recorded_at at time zone 'Asia/Jakarta')::date between p_period_start and p_period_end)
+      or exists(select 1 from public.pos_transactions t
+        where t.created_by=newer.employee_user_id
+          and t.branch_id=p_branch_id and t.status='completed'
+          and t.transaction_date between p_period_start and p_period_end)
+    )
+ ) then
+  raise exception 'Tarif gaji berubah di tengah periode. Untuk mencegah salah hitung, tetapkan tarif baru mulai hari pertama periode penggajian berikutnya atau pisahkan periode penggajian.';
+ end if;
+
  -- Do not rely only on today's membership: employees may already have moved branches.
  with eligible_users as (
   select bm.user_id
@@ -220,6 +250,34 @@ begin
   where period_start=p_period_start and period_end=p_period_end
  ) then
   raise exception 'Penggajian pusat untuk periode ini sudah dibuat.';
+ end if;
+
+ if exists(
+  select 1
+  from public.central_employee_pay_settings newer
+  where newer.is_active
+    and newer.effective_from>p_period_start
+    and newer.effective_from<=p_period_end
+    and exists(
+      select 1 from public.central_employee_pay_settings older
+      where older.employee_user_id=newer.employee_user_id
+        and older.effective_from<=p_period_start
+    )
+    and (
+      exists(select 1 from public.branch_memberships bm
+        where bm.user_id=newer.employee_user_id
+          and bm.role::text in ('branch_manager','central_admin'))
+      or exists(select 1 from public.attendance_records a
+        where a.employee_user_id=newer.employee_user_id
+          and a.attendance_type='check_in'
+          and (a.recorded_at at time zone 'Asia/Jakarta')::date between p_period_start and p_period_end)
+      or exists(select 1 from public.pos_transactions t
+        where t.created_by=newer.employee_user_id
+          and t.status='completed'
+          and t.transaction_date between p_period_start and p_period_end)
+    )
+ ) then
+  raise exception 'Tarif gaji pusat berubah di tengah periode. Untuk mencegah salah hitung, tetapkan tarif baru mulai hari pertama periode penggajian berikutnya atau pisahkan periode penggajian.';
  end if;
 
  with eligible_users as (
