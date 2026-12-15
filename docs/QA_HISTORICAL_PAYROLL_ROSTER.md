@@ -13,7 +13,10 @@ Branch and central payroll must not lose an employee's earned wages merely becau
 | Operational Admin or Manager records POS transactions but has no employee pay setting for the branch | Not treated as a branch employee payroll item |
 | Current employee has no applicable active pay setting | Payroll generation fails with a missing-pay-configuration message |
 | Former employee has no retained active branch pay setting | Not inferred as an employee from attendance/sales alone; Owner must review historical pay setup |
-| Same employee has multiple active pay settings for one branch | Latest effective_from not later than period end is selected, as in the current payroll model |
+| Existing employee has a new active pay setting effective mid-period | Payroll generation is rejected with a clear message; it must not silently use the new rate for all days |
+| New employee's first pay setting starts mid-period | Allowed; their first attendance date is not before their first effective pay setting |
+| New rate starts on the first day of the payroll period | Allowed |
+| Same employee has multiple active pay settings for one branch but no rate change inside the selected period | The latest rate effective on/before period start is used for the period |
 | Manager/Admin Pusat changes role after working in the period, with active central pay settings and attendance or completed POS sales in the period | Included in central payroll |
 | Employee pay settings are used as a source for central payroll | Not included; branch and central pay settings remain separate scopes |
 
@@ -30,5 +33,6 @@ Branch and central payroll must not lose an employee's earned wages merely becau
 
 ## Safety and rollout
 - Migration is transactional and replaces akbms_generate_payroll(uuid,date,date,text) and akbms_generate_central_payroll(date,date,text).
+- Static JavaScript syntax check passed for AKBMS_Modul_Absensi_Penggajian.html.
 - Apply and test only in a non-production database before production rollout.
 - Do not generate or approve payroll as part of QA using real employee data.
