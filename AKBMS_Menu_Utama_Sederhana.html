@@ -69,7 +69,7 @@ main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
     <a data-roles="owner,manajer_cabang" href="AKBMS_Jadwal_Manager.html">Jadwal & Shift <b>›</b></a>
     <a data-roles="manajer_cabang,karyawan" href="AKBMS_Absensi_Karyawan.html">Absensi <b>›</b></a>
     <a data-roles="owner,manajer_cabang,karyawan" href="AKBMS_Modul_Absensi_Penggajian.html">Penggajian Outlet <b>›</b></a>
-    <a data-roles="owner" href="AKBMS_Penggajian_Pusat.html">Penggajian Pusat <b>›</b></a>
+    <a data-roles="owner,manajer_cabang,admin_pusat" href="AKBMS_Penggajian_Pusat.html">Penggajian Pusat <b>›</b></a>
     <a data-roles="owner,admin_pusat" href="AKBMS_Undang_Karyawan.html">Undang Karyawan <b>›</b></a>
    </div></details>
    <details class="group"><summary><span class="menu-icon">▤</span><span><strong>Laporan & pemantauan</strong><small>Keuangan dan performa outlet</small></span><i>⌄</i></summary><div class="group-links">
@@ -116,7 +116,7 @@ main{width:min(100%,900px);margin:auto;padding:22px 24px 90px}
   const {data:identity}=await sb.from('business_settings').select('brand_name,legal_business_name').eq('settings_key','primary').maybeSingle();
   if(identity?.brand_name){$('brandName').textContent=identity.brand_name;$('brandEyebrow').textContent=identity.brand_name.toUpperCase();document.title='AKBMS — '+identity.brand_name;}
   $('userText').textContent=profile?.full_name||session.user.email||'Akun aktif';
-  $('dateText').textContent=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
+  $('dateText').textContent=new Intl.DateTimeFormat('id-ID',{timeZone:'Asia/Jakarta',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date());
 
   document.querySelectorAll('.group').forEach(group=>{const links=[...group.querySelectorAll('[data-roles]')];if(links.length&&links.every(link=>link.classList.contains('hidden')))group.classList.add('hidden')});
   $('app').classList.remove('hidden');
