@@ -100,6 +100,16 @@ begin
 end;
 $test$;
 
+-- A valid active cashier inside the exact 100m boundary is accepted.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',false);
+set role authenticated;
+select public.akbms_record_attendance(
+  '10000000-0000-0000-0000-000000000001','check_in',
+  '00000000-0000-0000-0000-000000000001/checkin.jpg',
+  -6.2,106.9,5,'valid cashier check-in',null
+);
+reset role;
+
 -- Active Manager remains exempt from employee geofence accuracy checks.
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000004',false);
 set role authenticated;
@@ -124,6 +134,26 @@ begin
     raise exception 'EXPECTED_INACTIVE_ACTOR_REJECTION';
   exception when others then
     if sqlerrm = 'EXPECTED_INACTIVE_ACTOR_REJECTION' then raise; end if;
+    if sqlerrm not like 'Akun tidak aktif atau status kepegawaian tidak berlaku%' then raise; end if;
+  end;
+end;
+$test$;
+reset role;
+
+-- A still-active profile linked to a resigned employee is also denied.
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000003',false);
+set role authenticated;
+do $test$
+begin
+  begin
+    perform public.akbms_record_attendance(
+      '10000000-0000-0000-0000-000000000001','check_in',
+      '00000000-0000-0000-0000-000000000003/checkin.jpg',
+      -6.2,106.9,5,null,null
+    );
+    raise exception 'EXPECTED_RESIGNED_ACTOR_REJECTION';
+  exception when others then
+    if sqlerrm = 'EXPECTED_RESIGNED_ACTOR_REJECTION' then raise; end if;
     if sqlerrm not like 'Akun tidak aktif atau status kepegawaian tidak berlaku%' then raise; end if;
   end;
 end;
