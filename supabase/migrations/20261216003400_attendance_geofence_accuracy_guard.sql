@@ -1,3 +1,5 @@
+begin;
+
 -- Reconcile attendance authorization, exact 100m geofence, and GPS accuracy.
 -- This migration is intentionally ordered after the integration baseline's 03300.
 -- It replaces the RPC and trigger function without weakening the active-profile guard.
@@ -242,3 +244,5 @@ begin
   end if;
 end;
 $block$;
+
+commit;
