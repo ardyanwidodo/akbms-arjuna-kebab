@@ -35,12 +35,12 @@ language sql
 stable
 security definer
 set search_path = public, pg_temp
-as $
+as $$
   select exists (
     select 1 from public.employee_records
     where lower(trim(email)) = lower(trim(p_email))
   );
-$;
+$$;
 
 create or replace function public.akbms_claim_employee_invitation_token(
   p_email text, p_token_hash text, p_claim_id uuid
