@@ -40,7 +40,6 @@ begin
   select 1
   from public.employee_pay_settings newer
   where newer.branch_id=p_branch_id
-    and newer.is_active
     and newer.effective_from>p_period_start
     and newer.effective_from<=p_period_end
     and exists(
@@ -75,7 +74,6 @@ begin
   select ps.employee_user_id
   from public.employee_pay_settings ps
   where ps.branch_id=p_branch_id
-    and ps.is_active
     and ps.effective_from<=p_period_end
     and (
      exists(
@@ -100,7 +98,6 @@ begin
   select 1 from public.employee_pay_settings ps
   where ps.employee_user_id=u.user_id
     and ps.branch_id=p_branch_id
-    and ps.is_active
     and ps.effective_from<=p_period_end
  );
 
@@ -125,7 +122,6 @@ begin
   select ps.employee_user_id
   from public.employee_pay_settings ps
   where ps.branch_id=p_branch_id
-    and ps.is_active
     and ps.effective_from<=p_period_end
     and (
      exists(
@@ -152,7 +148,6 @@ begin
    from public.employee_pay_settings x
    where x.employee_user_id=u.user_id
      and x.branch_id=p_branch_id
-     and x.is_active
      and x.effective_from<=p_period_end
    order by x.effective_from desc
    limit 1
@@ -255,7 +250,7 @@ begin
  if exists(
   select 1
   from public.central_employee_pay_settings newer
-  where newer.is_active
+  where true
     and newer.effective_from>p_period_start
     and newer.effective_from<=p_period_end
     and exists(
@@ -287,7 +282,7 @@ begin
   union
   select ps.employee_user_id
   from public.central_employee_pay_settings ps
-  where ps.is_active and ps.effective_from<=p_period_end
+  where ps.effective_from<=p_period_end
     and (
      exists(
       select 1 from public.attendance_records a
@@ -308,7 +303,6 @@ begin
  where not exists(
   select 1 from public.central_employee_pay_settings ps
   where ps.employee_user_id=u.user_id
-    and ps.is_active
     and ps.effective_from<=p_period_end
  );
 
@@ -332,7 +326,7 @@ begin
   union
   select ps.employee_user_id
   from public.central_employee_pay_settings ps
-  where ps.is_active and ps.effective_from<=p_period_end
+  where ps.effective_from<=p_period_end
     and (
      exists(
       select 1 from public.attendance_records a
@@ -355,7 +349,6 @@ begin
    select x.daily_wage,x.weekly_attendance_incentive,x.effective_from
    from public.central_employee_pay_settings x
    where x.employee_user_id=u.user_id
-     and x.is_active
      and x.effective_from<=p_period_end
    order by x.effective_from desc
    limit 1
