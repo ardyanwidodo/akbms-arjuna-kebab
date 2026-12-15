@@ -40,13 +40,13 @@ PR #24 is based on `feat/whatsapp-employee-invite-links` (PR #18), while its own
 ### 5. Payroll changes in PR #16 and PR #26 must be combined
 
 - PR #16 migration `20261213001100_payroll_effective_rate_history.sql` and PR #26 migration `20261215_03_include_historical_employees_in_payroll.sql` both replace `akbms_generate_payroll` and `akbms_generate_central_payroll`.
-- PR #16 supports per-day effective daily rates and applies the weekly incentive rate effective on the week's Sunday. It still builds the roster from current memberships.
-- PR #26 preserves workers who moved roles/outlets by including historic pay-setting holders with attendance or completed POS activity. However, it rejects a period containing multiple effective rates rather than splitting daily wages by effective date.
+- PR #16 supports per-day effective daily rates and applies the weekly incentive rate effective on the week's Sunday. It still builds the roster from current memberships, and its staff-selection query filters to `is_active = true`, which can omit an older rate after a future rate deactivates it.
+- PR #26 preserves workers who moved roles/outlets by including historic pay-setting holders with attendance or completed POS activity and selects historical settings without relying on `is_active`. However, it rejects a period containing multiple effective rates rather than splitting daily wages by effective date.
 - Applying both migrations in sequence simply makes the later function definitions win; it does not combine their guarantees.
 
 **Required action:** create one combined payroll implementation that:
 1. includes current staff and people with historical outlet/central pay settings plus attendance or completed POS activity in the selected period;
-2. snapshots the correct daily wage for each Jakarta attendance date;
+2. uses effective-date history even when an older setting is now marked inactive, and snapshots the correct daily wage for each Jakarta attendance date;
 3. calculates weekly incentives using the effective rate at the week-close Sunday;
 4. retains the Rp500 bonus for each portion above 25 per person per day;
 5. fails closed when an attended day has no effective rate;
