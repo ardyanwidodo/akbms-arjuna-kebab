@@ -250,8 +250,7 @@ begin
  if exists(
   select 1
   from public.central_employee_pay_settings newer
-  where true
-    and newer.effective_from>p_period_start
+  where newer.effective_from>p_period_start
     and newer.effective_from<=p_period_end
     and exists(
       select 1 from public.central_employee_pay_settings older
