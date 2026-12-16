@@ -58,15 +58,22 @@ $function$;
 -- POS outlet picker is restricted to active outlets and server-side POS access.
 create or replace function public.akbms_list_pos_branches()
 returns table(id uuid, branch_name text, branch_code text)
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $function$
+begin
+  if not private.akbms_actor_is_active() then
+    raise exception 'Akun tidak aktif atau tidak memiliki status karyawan aktif.';
+  end if;
+
+  return query
   select b.id, b.branch_name, b.branch_code
   from public.branches b
   where public.can_operate_pos_branch(b.id)
   order by b.branch_name;
+end;
 $function$;
 
 -- Employee directory excludes phone, email, KTP, private notes, and auth IDs.
