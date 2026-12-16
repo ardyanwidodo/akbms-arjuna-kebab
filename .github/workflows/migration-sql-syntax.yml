@@ -37,11 +37,11 @@ jobs:
           legacy_dir = Path("migrations")
           legacy_files = sorted(legacy_dir.glob("*.sql")) if legacy_dir.exists() else []
           if legacy_files:
-              names = "\\n".join(f"  - {path}" for path in legacy_files)
+              names = "\n".join(f"  - {path}" for path in legacy_files)
               raise SystemExit(
                   "Non-canonical root migrations/ directory detected. "
                   "Move and reconcile these files into supabase/migrations/ "
-                  "with unique ordered timestamps before release:\\n" + names
+                  "with unique ordered timestamps before release:\n" + names
               )
 
           canonical_dir = Path("supabase/migrations")
