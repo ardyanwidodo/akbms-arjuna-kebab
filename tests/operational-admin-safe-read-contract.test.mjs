@@ -60,3 +60,13 @@ test("safe read RPCs are authenticated-only", () => {
     assert.ok(sql.includes("grant execute on function public." + signature + " to authenticated"));
   }
 });
+
+test("POS branch picker rejects inactive actors before listing outlets", () => {
+  const picker = sql.slice(
+    sql.indexOf("function public.akbms_list_pos_branches"),
+    sql.indexOf("-- Employee directory")
+  );
+  assert.match(picker, /language plpgsql[\s\S]*security definer[\s\S]*set search_path = ''/i);
+  assert.match(picker, /if not private\.akbms_actor_is_active\(\) then[\s\S]*raise exception/i);
+  assert.match(picker, /where public\.can_operate_pos_branch\(b\.id\)/i);
+});
