@@ -70,3 +70,9 @@ test("POS branch picker rejects inactive actors before listing outlets", () => {
   assert.match(picker, /if not private\.akbms_actor_is_active\(\) then[\s\S]*raise exception/i);
   assert.match(picker, /where public\.can_operate_pos_branch\(b\.id\)/i);
 });
+
+test("operational Admin migration does not introduce write policies or grants", () => {
+  assert.doesNotMatch(sql, /create\s+policy\s+operational_admin_[a-z0-9_]+\s+on[\s\S]*?for\s+(insert|update|delete|all)\b/i);
+  assert.doesNotMatch(sql, /grant\s+(insert|update|delete|all)\b[\s\S]*?to\s+authenticated/i);
+  assert.doesNotMatch(sql, /grant\s+[^;]*\b(insert|update|delete|all)\b[^;]*\bon\s+public\./i);
+});
