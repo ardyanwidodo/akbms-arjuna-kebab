@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const sql = readFileSync("supabase/migrations/20261216003800_admin_safe_read_surfaces.sql", "utf8");
 const original = readFileSync("supabase/migrations/20261213000500_operational_admin_permissions.sql", "utf8");
+const authorization = readFileSync("supabase/migrations/20261213000400_active_profile_role_guards.sql", "utf8");
 
 test("remove direct operational Admin reads of sensitive tables and photos", () => {
   for (const policy of [
@@ -75,4 +76,23 @@ test("operational Admin migration does not introduce write policies or grants", 
   assert.doesNotMatch(sql, /create\s+policy\s+operational_admin_[a-z0-9_]+\s+on[\s\S]*?for\s+(insert|update|delete|all)\b/i);
   assert.doesNotMatch(sql, /grant\s+(insert|update|delete|all)\b[\s\S]*?to\s+authenticated/i);
   assert.doesNotMatch(sql, /grant\s+[^;]*\b(insert|update|delete|all)\b[^;]*\bon\s+public\./i);
+});
+
+
+test("branch directory policy preserves global Manager while excluding operational Admin", () => {
+  const policy = sql.slice(sql.indexOf("create policy branch_read"), sql.indexOf("-- Safe branch directory"));
+  assert.match(policy, /public\.is_global_admin\(\)/i);
+  assert.match(policy, /not public\.is_operational_admin\(\)[\s\S]*public\.is_branch_member\(id\)/i);
+  assert.match(authorization, /create or replace function public\.is_branch_member\(target_branch uuid\)[\s\S]*public\.is_global_manager\(\)/i);
+});
+
+test("operational Admin warehouse writes remain supplier ingredient receipts only", () => {
+  const warehouse = original.slice(
+    original.indexOf("create or replace function public.akbms_adjust_warehouse_stock"),
+    original.indexOf("-- Treat the operational Admin")
+  );
+  assert.match(warehouse, /v_is_admin and p_movement_type <> 'receipt'/i);
+  assert.match(warehouse, /v_is_admin or product_type = 'ingredient'/i);
+  assert.match(warehouse, /p_movement_type not in \('opening','receipt','adjustment_in','adjustment_out'\)/i);
+  assert.match(warehouse, /grant execute on function public\.akbms_adjust_warehouse_stock\(uuid,text,numeric,text\) to authenticated/i);
 });
