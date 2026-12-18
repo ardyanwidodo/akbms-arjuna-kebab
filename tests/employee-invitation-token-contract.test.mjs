@@ -24,8 +24,8 @@ test("token invitation has unique hashes and one-use atomic claim/finalize RPCs"
 });
 
 test("all SECURITY DEFINER invitation and onboarding RPCs use an empty search_path", () => {
-  const tokenFunctions = tokenMigration.match(/security definer\\s+set search_path = ''/gi) || [];
-  const onboardingFunctions = onboardingMigration.match(/security definer\\s+set search_path = ''/gi) || [];
+  const tokenFunctions = tokenMigration.match(/security definer\s+set search_path = ''/gi) || [];
+  const onboardingFunctions = onboardingMigration.match(/security definer\s+set search_path = ''/gi) || [];
   assert.equal(tokenFunctions.length, 5, "all five token RPCs must use an empty search_path");
   assert.equal(onboardingFunctions.length, 1, "onboarding RPC must use an empty search_path");
   assert.doesNotMatch(tokenMigration, /set search_path = (?:public|auth)/i);
