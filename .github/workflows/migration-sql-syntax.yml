@@ -5,6 +5,8 @@ on:
     paths:
       - "supabase/migrations/*.sql"
       - "migrations/*.sql"
+      - "scripts/validate_migrations.py"
+      - "tests/test_migration_validation.py"
       - ".github/workflows/migration-sql-syntax.yml"
   push:
     branches:
@@ -13,6 +15,8 @@ on:
     paths:
       - "supabase/migrations/*.sql"
       - "migrations/*.sql"
+      - "scripts/validate_migrations.py"
+      - "tests/test_migration_validation.py"
       - ".github/workflows/migration-sql-syntax.yml"
 
 permissions:
@@ -28,32 +32,7 @@ jobs:
           python-version: "3.12"
       - name: Install PostgreSQL SQL parser
         run: python -m pip install --disable-pip-version-check pglast
-      - name: Enforce one canonical migration directory and parse all migrations
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from pglast import parse_sql
-
-          legacy_dir = Path("migrations")
-          legacy_files = sorted(legacy_dir.glob("*.sql")) if legacy_dir.exists() else []
-          if legacy_files:
-              names = "\n".join(f"  - {path}" for path in legacy_files)
-              raise SystemExit(
-                  "Non-canonical root migrations/ directory detected. "
-                  "Move and reconcile these files into supabase/migrations/ "
-                  "with unique ordered timestamps before release:\n" + names
-              )
-
-          canonical_dir = Path("supabase/migrations")
-          files = sorted(canonical_dir.glob("*.sql"))
-          if not files:
-              raise SystemExit("No migration files found in supabase/migrations/")
-          versions = [path.name.split("_", 1)[0] for path in files]
-          if len(versions) != len(set(versions)):
-              raise SystemExit("Duplicate migration version prefixes detected")
-
-          for path in files:
-              parse_sql(path.read_text(encoding="utf-8"))
-              print(f"OK {path}")
-          print(f"Validated {len(files)} canonical migration files")
-          PY
+      - name: Enforce canonical migration directory and parse all migrations
+        run: python scripts/validate_migrations.py
+      - name: Test migration validator rejection and acceptance cases
+        run: python -m unittest discover -s tests -p "test_migration_validation.py" -v
