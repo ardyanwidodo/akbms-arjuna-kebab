@@ -21,7 +21,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, auth, pg_temp
+set search_path = ''
 as $$
   select exists (
     select 1 from auth.users
@@ -34,7 +34,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select exists (
     select 1 from public.employee_records
@@ -48,7 +48,7 @@ create or replace function public.akbms_claim_employee_invitation_token(
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare v_id uuid;
 begin
@@ -76,7 +76,7 @@ create or replace function public.akbms_finalize_employee_invitation_token(
 returns boolean
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   if p_invitation_id is null or p_claim_id is null or p_auth_user_id is null then
@@ -97,7 +97,7 @@ create or replace function public.akbms_release_employee_invitation_claim(
 returns boolean
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 begin
   update public.employee_invitations
