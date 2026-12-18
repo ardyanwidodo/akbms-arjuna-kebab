@@ -12,7 +12,7 @@ create or replace function public.akbms_complete_employee_onboarding(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, auth, pg_temp
+set search_path = ''
 as $function$
 declare
  v_uid uuid := auth.uid();
