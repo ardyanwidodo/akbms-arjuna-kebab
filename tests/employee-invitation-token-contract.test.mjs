@@ -23,6 +23,15 @@ test("token invitation has unique hashes and one-use atomic claim/finalize RPCs"
   assert.match(tokenMigration, /revoke all on function public\.akbms_claim_employee_invitation_token\(text,text,uuid\) from public, anon, authenticated/i);
 });
 
+test("all SECURITY DEFINER invitation and onboarding RPCs use an empty search_path", () => {
+  const tokenFunctions = tokenMigration.match(/security definer\\s+set search_path = ''/gi) || [];
+  const onboardingFunctions = onboardingMigration.match(/security definer\\s+set search_path = ''/gi) || [];
+  assert.equal(tokenFunctions.length, 5, "all five token RPCs must use an empty search_path");
+  assert.equal(onboardingFunctions.length, 1, "onboarding RPC must use an empty search_path");
+  assert.doesNotMatch(tokenMigration, /set search_path = (?:public|auth)/i);
+  assert.doesNotMatch(onboardingMigration, /set search_path = (?:public|auth)/i);
+});
+
 test("invitation creator rejects inactive profiles before checking global role", () => {
   const activeCheck = createInvite.indexOf('.from("profiles")');
   const roleCheck = createInvite.indexOf('rpc("akbms_is_global_admin"');
