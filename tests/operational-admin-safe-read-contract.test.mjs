@@ -96,3 +96,27 @@ test("operational Admin warehouse writes remain supplier ingredient receipts onl
   assert.match(warehouse, /p_movement_type not in \('opening','receipt','adjustment_in','adjustment_out'\)/i);
   assert.match(warehouse, /grant execute on function public\.akbms_adjust_warehouse_stock\(uuid,text,numeric,text\) to authenticated/i);
 });
+
+
+test("every safe-read RPC declares an explicit active-actor and role guard", () => {
+  const guards = new Map([
+    ["akbms_admin_read_branches", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
+    ["akbms_list_pos_branches", /not private\\.akbms_actor_is_active\\(\\)/i],
+    ["akbms_admin_read_employee_directory", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
+    ["akbms_admin_read_schedules", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
+    ["akbms_admin_read_attendance", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
+    ["akbms_admin_read_direct_use_stock", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i]
+  ]);
+
+  for (const [name, guard] of guards) {
+    const start = sql.indexOf("function public." + name + "(");
+    assert.notEqual(start, -1, name + " definition exists");
+    const end = sql.indexOf("$function$;", start);
+    assert.notEqual(end, -1, name + " function body terminates");
+    const definition = sql.slice(start, end);
+    assert.match(definition, /security definer/i, name + " is security definer");
+    assert.match(definition, /set search_path = ''/i, name + " has an empty search_path");
+    assert.match(definition, guard, name + " checks the intended active actor and role");
+    assert.ok(definition.indexOf("raise exception") < definition.indexOf("return query"), name + " rejects unauthorized actors before returning rows");
+  }
+});
