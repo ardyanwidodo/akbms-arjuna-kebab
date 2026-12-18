@@ -100,12 +100,12 @@ test("operational Admin warehouse writes remain supplier ingredient receipts onl
 
 test("every safe-read RPC declares an explicit active-actor and role guard", () => {
   const guards = new Map([
-    ["akbms_admin_read_branches", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
-    ["akbms_list_pos_branches", /not private\\.akbms_actor_is_active\\(\\)/i],
-    ["akbms_admin_read_employee_directory", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
-    ["akbms_admin_read_schedules", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
-    ["akbms_admin_read_attendance", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i],
-    ["akbms_admin_read_direct_use_stock", /not private\\.akbms_actor_is_active\\(\\) or not public\\.is_operational_admin\\(\\)/i]
+    ["akbms_admin_read_branches", /not private\.akbms_actor_is_active\(\) or not public\.is_operational_admin\(\)/i],
+    ["akbms_list_pos_branches", /not private\.akbms_actor_is_active\(\)/i],
+    ["akbms_admin_read_employee_directory", /not private\.akbms_actor_is_active\(\) or not public\.is_operational_admin\(\)/i],
+    ["akbms_admin_read_schedules", /not private\.akbms_actor_is_active\(\) or not public\.is_operational_admin\(\)/i],
+    ["akbms_admin_read_attendance", /not private\.akbms_actor_is_active\(\) or not public\.is_operational_admin\(\)/i],
+    ["akbms_admin_read_direct_use_stock", /not private\.akbms_actor_is_active\(\) or not public\.is_operational_admin\(\)/i]
   ]);
 
   for (const [name, guard] of guards) {
