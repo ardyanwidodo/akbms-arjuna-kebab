@@ -1,0 +1,23 @@
+name: Central payroll self-read contract tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/20261216003900_central_payroll_self_read_active_guard.sql"
+      - "supabase/migrations/20261213000400_active_profile_role_guards.sql"
+      - "tests/central-payroll-self-read-active-guard.test.mjs"
+      - ".github/workflows/central-payroll-self-read-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  central-payroll-self-read:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify active-actor self-read policy contract
+        run: node --test tests/central-payroll-self-read-active-guard.test.mjs
