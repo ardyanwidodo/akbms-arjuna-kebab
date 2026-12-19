@@ -11,14 +11,24 @@ const actorGuard = readFileSync(
   "utf8",
 );
 
-test("central payroll self-read requires an active actor", () => {
-  assert.match(migration, /private\.akbms_actor_is_active\(\)/i);
+test("RLS uses a callable, narrowly-scoped active-actor wrapper", () => {
+  assert.match(migration, /create or replace function public\.akbms_actor_is_active_for_rls\(\)/i);
+  assert.match(migration, /security definer\s+set search_path = ''/i);
+  assert.match(migration, /revoke all on function public\.akbms_actor_is_active_for_rls\(\)\s+from public, anon/i);
+  assert.match(migration, /grant execute on function public\.akbms_actor_is_active_for_rls\(\)\s+to authenticated/i);
+  assert.match(migration, /select private\.akbms_actor_is_active\(\)/i);
+  assert.doesNotMatch(migration, /using\s*\([\s\S]*?private\.akbms_actor_is_active\(\)/i);
+  assert.match(actorGuard, /revoke all on function private\.akbms_actor_is_active\(\)\s+from public, anon, authenticated, service_role/i);
+});
+
+test("central payroll self-read requires an active actor and own employee row", () => {
+  assert.match(migration, /public\.akbms_actor_is_active_for_rls\(\)/i);
   assert.match(migration, /employee_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(actorGuard, /p\.is_active is true/i);
   assert.match(actorGuard, /er\.employment_status <> 'active'/i);
 });
 
-test("central payroll run self-read is limited to own items or active Owner", () => {
+test("central payroll run self-read is limited to own items or Owner", () => {
   assert.match(migration, /public\.is_owner\(\)/i);
   assert.match(migration, /pi\.employee_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(migration, /pi\.payroll_run_id = central_payroll_runs\.id/i);
