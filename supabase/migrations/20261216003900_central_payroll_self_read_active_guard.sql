@@ -1,8 +1,23 @@
 -- Restrict central payroll self-service to active AKBMS actors.
--- Depends on private.akbms_actor_is_active() from the canonical active-profile guards.
--- This adds no write privileges and does not broaden Owner's existing policies.
+-- The private predicate is intentionally not executable by authenticated users.
+-- Expose only its boolean result through a tightly-scoped SECURITY DEFINER wrapper.
 
 begin;
+
+create or replace function public.akbms_actor_is_active_for_rls()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select private.akbms_actor_is_active();
+$function$;
+
+revoke all on function public.akbms_actor_is_active_for_rls()
+  from public, anon;
+grant execute on function public.akbms_actor_is_active_for_rls()
+  to authenticated;
 
 drop policy if exists central_payroll_items_self_read on public.central_payroll_items;
 create policy central_payroll_items_self_read
@@ -10,7 +25,7 @@ on public.central_payroll_items
 for select
 to authenticated
 using (
-  private.akbms_actor_is_active()
+  (select public.akbms_actor_is_active_for_rls())
   and employee_user_id = (select auth.uid())
 );
 
@@ -20,7 +35,7 @@ on public.central_payroll_runs
 for select
 to authenticated
 using (
-  private.akbms_actor_is_active()
+  (select public.akbms_actor_is_active_for_rls())
   and (
     public.is_owner()
     or exists (
