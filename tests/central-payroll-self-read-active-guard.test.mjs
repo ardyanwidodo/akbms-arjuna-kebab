@@ -39,3 +39,19 @@ test("self-service policies grant SELECT only and do not add write policies", ()
   assert.doesNotMatch(migration, /for (?:insert|update|delete|all)/i);
   assert.doesNotMatch(migration, /grant\s+(?:insert|update|delete|all)/i);
 });
+
+
+const payrollPage = readFileSync("AKBMS_Penggajian_Pusat.html", "utf8");
+
+test("central payroll page exposes read-only self view to Manager and Admin Pusat", () => {
+  assert.match(payrollPage, /x\.role==='branch_manager'\|\|x\.role==='central_admin'/);
+  assert.match(payrollPage, /id="selfView"/);
+  assert.match(payrollPage, /document\.querySelectorAll\('\.owner-only'\)/);
+  assert.match(payrollPage, /Rincian dibatasi oleh RLS/);
+});
+
+test("central payroll mutations remain Owner-only in the UI", () => {
+  assert.match(payrollPage, /if\(owner\)\{await loadStaff\(\);await loadPaySettings\(\);\}/);
+  assert.match(payrollPage, /owner\?\(r\.status==='draft'/);
+  assert.match(payrollPage, /\.owner-only/);
+});
