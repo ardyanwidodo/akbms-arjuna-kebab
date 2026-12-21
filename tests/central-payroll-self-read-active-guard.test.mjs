@@ -55,3 +55,8 @@ test("central payroll mutations remain Owner-only in the UI", () => {
   assert.match(payrollPage, /owner\?\(r\.status==='draft'/);
   assert.match(payrollPage, /\.owner-only/);
 });
+
+test("central payroll detail shows an explicit empty state when RLS returns no visible items", () => {
+  assert.match(payrollPage, /if\(!\(data\|\|\[\]\)\.length\)/);
+  assert.match(payrollPage, /Belum ada rincian penggajian yang dapat ditampilkan untuk akun ini/);
+});
