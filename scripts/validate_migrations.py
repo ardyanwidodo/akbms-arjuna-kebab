@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -32,6 +33,16 @@ def validate_migrations(
     if not files:
         raise MigrationValidationError(
             "No migration files found in supabase/migrations/"
+        )
+
+    invalid_names = [
+        path.name for path in files
+        if not re.match(r"^\d{14}_.+\.sql$", path.name)
+    ]
+    if invalid_names:
+        raise MigrationValidationError(
+            "Migration filenames must use a 14-digit timestamp prefix followed "
+            "by an underscore and description: " + ", ".join(invalid_names)
         )
 
     versions = [path.name.split("_", 1)[0] for path in files]
