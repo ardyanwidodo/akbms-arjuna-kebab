@@ -38,6 +38,11 @@ class ValidateMigrationsTests(unittest.TestCase):
         with self.assertRaisesRegex(MigrationValidationError, "Duplicate"):
             validate_migrations(self.root)
 
+    def test_rejects_malformed_migration_version_prefix(self):
+        self.write_migration("not-a-timestamp_example.sql")
+        with self.assertRaisesRegex(MigrationValidationError, "14-digit timestamp"):
+            validate_migrations(self.root)
+
     def test_rejects_invalid_postgresql_syntax(self):
         self.write_migration("20261219000100_invalid.sql", "SELEC broken;")
         with self.assertRaisesRegex(MigrationValidationError, "Invalid SQL"):
