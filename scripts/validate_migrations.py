@@ -35,22 +35,32 @@ def validate_migrations(
             "No migration files found in supabase/migrations/"
         )
 
+    # Supabase migration names use a 14-digit version followed by a
+    # non-empty, filename-safe description. Reject whitespace, path
+    # punctuation, and empty descriptions before duplicate checks/parsing.
+    filename_pattern = re.compile(r"\d{14}_[a-z0-9][a-z0-9_-]*\.sql")
     invalid_names = [
         path.name for path in files
-        if not re.match(r"^\d{14}_.+\.sql$", path.name)
+        if filename_pattern.fullmatch(path.name) is None
     ]
     if invalid_names:
         raise MigrationValidationError(
-            "Migration filenames must use a 14-digit timestamp prefix followed "
-            "by an underscore and description: " + ", ".join(invalid_names)
+            "Migration filenames must use a 14-digit timestamp prefix, "
+            "underscore, and non-empty lowercase alphanumeric description "
+            "(hyphens/underscores allowed): " + ", ".join(invalid_names)
         )
 
     versions = [path.name.split("_", 1)[0] for path in files]
-    duplicates = sorted({version for version in versions if versions.count(version) > 1})
+    seen: set[str] = set()
+    duplicates: set[str] = set()
+    for version in versions:
+        if version in seen:
+            duplicates.add(version)
+        seen.add(version)
     if duplicates:
         raise MigrationValidationError(
             "Duplicate migration version prefixes detected: "
-            + ", ".join(duplicates)
+            + ", ".join(sorted(duplicates))
         )
 
     for path in files:
