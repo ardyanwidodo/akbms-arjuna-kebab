@@ -24,6 +24,10 @@ class ValidateMigrationsTests(unittest.TestCase):
         path = self.write_migration("20261219000100_example.sql")
         self.assertEqual(validate_migrations(self.root), [path])
 
+    def test_accepts_hyphenated_and_underscored_descriptions(self):
+        path = self.write_migration("20261219000100_example-name_v2.sql")
+        self.assertEqual(validate_migrations(self.root), [path])
+
     def test_rejects_legacy_root_migrations(self):
         legacy = self.root / "migrations"
         legacy.mkdir()
@@ -38,10 +42,24 @@ class ValidateMigrationsTests(unittest.TestCase):
         with self.assertRaisesRegex(MigrationValidationError, "Duplicate"):
             validate_migrations(self.root)
 
-    def test_rejects_malformed_migration_version_prefix(self):
-        self.write_migration("not-a-timestamp_example.sql")
-        with self.assertRaisesRegex(MigrationValidationError, "14-digit timestamp"):
-            validate_migrations(self.root)
+    def test_rejects_malformed_migration_filenames(self):
+        invalid_names = (
+            "not-a-timestamp_example.sql",
+            "2026121900010_short.sql",
+            "202612190001000_long.sql",
+            "20261219000100_.sql",
+            "20261219000100_bad description.sql",
+            "20261219000100_bad.description.sql",
+            "20261219000100_Uppercase.sql",
+        )
+        for name in invalid_names:
+            with self.subTest(name=name):
+                self.write_migration(name)
+                with self.assertRaisesRegex(
+                    MigrationValidationError, "Migration filenames"
+                ):
+                    validate_migrations(self.root)
+                (self.root / "supabase" / "migrations" / name).unlink()
 
     def test_rejects_invalid_postgresql_syntax(self):
         self.write_migration("20261219000100_invalid.sql", "SELEC broken;")
