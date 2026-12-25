@@ -51,6 +51,7 @@ class ValidateMigrationsTests(unittest.TestCase):
             "20261219000100_bad description.sql",
             "20261219000100_bad.description.sql",
             "20261219000100_Uppercase.sql",
+            "٢٠٢٦١٢١٩٠٠٠١٠٠_example.sql",
         )
         for name in invalid_names:
             with self.subTest(name=name):

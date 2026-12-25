@@ -35,17 +35,16 @@ def validate_migrations(
             "No migration files found in supabase/migrations/"
         )
 
-    # Supabase migration names use a 14-digit version followed by a
-    # non-empty, filename-safe description. Reject whitespace, path
-    # punctuation, and empty descriptions before duplicate checks/parsing.
-    filename_pattern = re.compile(r"\d{14}_[a-z0-9][a-z0-9_-]*\.sql")
+    # Use ASCII digits explicitly: Python's \d also accepts Unicode numerals,
+    # while Supabase migration versions are ASCII timestamp strings.
+    filename_pattern = re.compile(r"[0-9]{14}_[a-z0-9][a-z0-9_-]*\.sql")
     invalid_names = [
         path.name for path in files
         if filename_pattern.fullmatch(path.name) is None
     ]
     if invalid_names:
         raise MigrationValidationError(
-            "Migration filenames must use a 14-digit timestamp prefix, "
+            "Migration filenames must use a 14-digit ASCII timestamp prefix, "
             "underscore, and non-empty lowercase alphanumeric description "
             "(hyphens/underscores allowed): " + ", ".join(invalid_names)
         )
