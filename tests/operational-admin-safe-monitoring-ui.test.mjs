@@ -91,5 +91,5 @@ test("operational Admin display fields exclude employee PII and precise attendan
 });
 
 test("monitoring menu is available to operational Admin and Admin Pusat", () => {
-  assert.match(menu, /data-roles="admin_pusat,admin" href="AKBMS_Admin_Monitoring_ReadOnly\.html"/);
+  assert.match(menu, /data-roles="owner,admin_pusat,admin" href="AKBMS_Admin_Monitoring_ReadOnly\.html"/);
 });
