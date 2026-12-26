@@ -1,0 +1,29 @@
+name: SECURITY DEFINER search_path contract
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*.sql"
+      - "tests/security-definer-search-path.test.mjs"
+      - ".github/workflows/security-definer-search-path.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*.sql"
+      - "tests/security-definer-search-path.test.mjs"
+      - ".github/workflows/security-definer-search-path.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  search-path-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify SECURITY DEFINER search_path contracts
+        run: node --test tests/security-definer-search-path.test.mjs
