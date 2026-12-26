@@ -17,7 +17,11 @@ on:
       - feat/admin-safe-monitoring-ui
     paths:
       - "supabase/migrations/*admin_safe_read_surfaces.sql"
+      - "supabase/migrations/*admin_safe_monitoring_inventory.sql"
+      - "AKBMS_Admin_Monitoring_ReadOnly.html"
+      - "AKBMS_Menu_Utama_Sederhana.html"
       - "tests/operational-admin-safe-read-contract.test.mjs"
+      - "tests/operational-admin-safe-monitoring-ui.test.mjs"
       - ".github/workflows/operational-admin-safe-read-contract.yml"
 
 permissions:
