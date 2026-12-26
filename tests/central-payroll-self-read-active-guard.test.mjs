@@ -64,8 +64,9 @@ test("central payroll detail shows an explicit empty state when RLS returns no v
 
 const mainMenu = readFileSync("AKBMS_Menu_Utama_Sederhana.html", "utf8");
 
-test("central payroll menu link is available to Owner, Manager Cabang, and Admin Pusat", () => {
+test("central payroll menu link is available once to Owner, Manager Cabang, and Admin Pusat", () => {
   assert.match(mainMenu, /data-roles="owner,manajer_cabang,admin_pusat" href="AKBMS_Penggajian_Pusat.html"/);
+  assert.equal([...mainMenu.matchAll(/href="AKBMS_Penggajian_Pusat\\.html"/g)].length, 1);
 });
 
 test("dashboard date is formatted in Asia/Jakarta", () => {
