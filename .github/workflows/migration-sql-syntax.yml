@@ -35,7 +35,10 @@ jobs:
           if not files:
               raise SystemExit("No migration files found")
           for path in files:
-              parse_sql(path.read_text(encoding="utf-8"))
+              try:
+                  parse_sql(path.read_text(encoding="utf-8"))
+              except Exception as exc:
+                  raise SystemExit(f"SQL parse failed in {path}: {exc}") from exc
               print(f"OK {path}")
           print(f"Validated {len(files)} migration files")
           PY

@@ -1,15 +1,18 @@
-name: Employee registration Edge Function type check
+name: Employee invitation Edge Function type check
 
 on:
   pull_request:
     paths:
-      - "supabase/functions/akbms-employee-registration/**"
+      - "supabase/functions/akbms-create-employee-link/**"
+      - "supabase/functions/akbms-register-employee-link/**"
       - ".github/workflows/employee-registration-edge-function.yml"
   push:
     branches:
       - "integration/v2-security-admin-reconcile"
+      - "integration/canonical-employee-invitation"
     paths:
-      - "supabase/functions/akbms-employee-registration/**"
+      - "supabase/functions/akbms-create-employee-link/**"
+      - "supabase/functions/akbms-register-employee-link/**"
       - ".github/workflows/employee-registration-edge-function.yml"
 
 permissions:
@@ -25,5 +28,7 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Type-check employee registration function
-        run: deno check supabase/functions/akbms-employee-registration/index.ts
+      - name: Type-check invite creation function
+        run: deno check supabase/functions/akbms-create-employee-link/index.ts
+      - name: Type-check invite registration function
+        run: deno check supabase/functions/akbms-register-employee-link/index.ts
