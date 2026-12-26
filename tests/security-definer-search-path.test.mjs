@@ -21,14 +21,14 @@ test('fully-qualified stock and financial RPCs keep an empty search_path', () =>
     [stock, 'public.akbms_get_financial_report'],
     [cash, 'public.akbms_get_cash_reconciliation'],
   ]) {
-    assert.match(functionDefinition(sql, name), /set\\s+search_path\\s*=\\s*''/i, `${name} must retain an empty search_path`);
+    assert.match(functionDefinition(sql, name), /set\s+search_path\s*=\s*''/i, `${name} must retain an empty search_path`);
   }
 });
 
 test('attendance RPC places trusted schemas before pg_temp', () => {
   const sql = read('supabase/migrations/20261213001300_enforce_cashier_geofence.sql');
   const definition = functionDefinition(sql, 'public.akbms_record_attendance');
-  assert.match(definition, /set\\s+search_path\\s*=\\s*public\\s*,\\s*auth\\s*,\\s*storage\\s*,\\s*pg_temp/i);
+  assert.match(definition, /set\s+search_path\s*=\s*public\s*,\s*auth\s*,\s*storage\s*,\s*pg_temp/i);
 });
 
 test('shared SECURITY DEFINER helper migrations keep pg_temp last', () => {
@@ -37,10 +37,10 @@ test('shared SECURITY DEFINER helper migrations keep pg_temp last', () => {
     'supabase/migrations/20261213001800_harden_trigger_search_paths.sql',
   ]) {
     const sql = read(path);
-    const statements = [...sql.matchAll(/alter\\s+function\\s+[^;]+?set\\s+search_path\\s*=\\s*([^;]+);/gi)];
+    const statements = [...sql.matchAll(/alter\s+function\s+[^;]+?set\s+search_path\s*=\s*([^;]+);/gi)];
     assert.ok(statements.length > 0, `No search_path statements found in ${path}`);
     for (const statement of statements) {
-      assert.match(statement[1].trim(), /(?:^|,\\s*)pg_temp$/i, `pg_temp must be last in ${path}: ${statement[0]}`);
+      assert.match(statement[1].trim(), /(?:^|,\s*)pg_temp$/i, `pg_temp must be last in ${path}: ${statement[0]}`);
     }
   }
 });
