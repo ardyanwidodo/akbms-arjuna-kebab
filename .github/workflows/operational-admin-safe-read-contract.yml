@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - fix/operational-admin-safe-read-surfaces
+      - integration/release-candidate-2027-01-01
     paths:
       - "supabase/migrations/*admin_safe_read_surfaces.sql"
       - "tests/operational-admin-safe-read-contract.test.mjs"
