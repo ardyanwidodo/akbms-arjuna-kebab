@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - integration/v2-security-admin-reconcile
+      - integration/release-candidate-2027-01-01
     paths:
       - "supabase/migrations/*.sql"
       - "tests/security-definer-search-path.test.mjs"
