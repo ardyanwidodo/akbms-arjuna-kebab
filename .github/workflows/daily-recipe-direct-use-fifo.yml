@@ -1,0 +1,46 @@
+name: Daily recipe direct-use FIFO allocation tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*daily_recipe_direct_use_fifo.sql"
+      - "tests/daily-recipe-direct-use-fifo.*.sql"
+      - ".github/workflows/daily-recipe-direct-use-fifo.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*daily_recipe_direct_use_fifo.sql"
+      - "tests/daily-recipe-direct-use-fifo.*.sql"
+      - ".github/workflows/daily-recipe-direct-use-fifo.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create direct-use FIFO fixture
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/daily-recipe-direct-use-fifo.setup.sql
+      - name: Apply daily recipe FIFO migration
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213003200_daily_recipe_direct_use_fifo.sql
+      - name: Test FIFO allocation and atomic shortage rejection
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/daily-recipe-direct-use-fifo.test.sql

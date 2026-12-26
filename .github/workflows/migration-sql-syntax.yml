@@ -1,0 +1,39 @@
+name: Migration SQL syntax validation
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*.sql"
+      - "migrations/*.sql"
+      - "scripts/validate_migrations.py"
+      - "tests/test_migration_validation.py"
+      - ".github/workflows/migration-sql-syntax.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+      - fix/canonical-migration-directory-guard
+      - integration/release-candidate-2027-01-01
+    paths:
+      - "supabase/migrations/*.sql"
+      - "migrations/*.sql"
+      - "scripts/validate_migrations.py"
+      - "tests/test_migration_validation.py"
+      - ".github/workflows/migration-sql-syntax.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  parse-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL SQL parser
+        run: python -m pip install --disable-pip-version-check pglast
+      - name: Enforce canonical migration directory and parse all migrations
+        run: python scripts/validate_migrations.py
+      - name: Test migration validator rejection and acceptance cases
+        run: python -m unittest discover -s tests -p "test_migration_validation.py" -v

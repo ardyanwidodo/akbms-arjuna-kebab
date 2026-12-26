@@ -1,0 +1,54 @@
+name: Integrated active Admin authorization database tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "supabase/migrations/*active_service_role_assignment_guards.sql"
+      - "supabase/migrations/*reconcile_active_admin_authorization.sql"
+      - "tests/active-admin-security-integration.*.sql"
+      - ".github/workflows/active-admin-security-integration.yml"
+  push:
+    branches:
+      - integration/v2-security-admin-reconcile
+    paths:
+      - "supabase/migrations/*active_profile_role_guards.sql"
+      - "supabase/migrations/*active_service_role_assignment_guards.sql"
+      - "supabase/migrations/*reconcile_active_admin_authorization.sql"
+      - "tests/active-admin-security-integration.*.sql"
+      - ".github/workflows/active-admin-security-integration.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated AKBMS fixtures including the Admin enum value
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-admin-security-integration.setup.sql
+      - name: Apply active-profile role guards
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213000400_active_profile_role_guards.sql
+      - name: Apply service-role assignment guards
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001000_active_service_role_assignment_guards.sql
+      - name: Apply final active Admin reconciliation
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261213001900_reconcile_active_admin_authorization.sql
+      - name: Test Admin POS scope, Owner-only assignment, and inactive account denial
+        run: psql -h localhost -U postgres -d akbms_test -v ON_ERROR_STOP=1 -f tests/active-admin-security-integration.test.sql

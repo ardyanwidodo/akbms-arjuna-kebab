@@ -1,0 +1,43 @@
+name: Employee invitation token contract tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*employee_invitation_tokens.sql"
+      - "supabase/migrations/*require_employee_invitation_for_onboarding.sql"
+      - "supabase/migrations/*disable_legacy_employee_invitation_flow.sql"
+      - "supabase/functions/akbms-create-employee-link/index.ts"
+      - "supabase/functions/akbms-register-employee-link/index.ts"
+      - "AKBMS_Buat_Link_Undangan.html"
+      - "AKBMS_Daftar_Karyawan_Token.html"
+      - "AKBMS_Menu_Utama_Sederhana.html"
+      - "tests/employee-invitation-token-contract.test.mjs"
+      - ".github/workflows/employee-invitation-token-contract.yml"
+  push:
+    branches:
+      - integration/canonical-employee-invitation
+    paths:
+      - "supabase/migrations/*employee_invitation_tokens.sql"
+      - "supabase/migrations/*require_employee_invitation_for_onboarding.sql"
+      - "supabase/migrations/*disable_legacy_employee_invitation_flow.sql"
+      - "supabase/functions/akbms-create-employee-link/index.ts"
+      - "supabase/functions/akbms-register-employee-link/index.ts"
+      - "AKBMS_Buat_Link_Undangan.html"
+      - "AKBMS_Daftar_Karyawan_Token.html"
+      - "AKBMS_Menu_Utama_Sederhana.html"
+      - "tests/employee-invitation-token-contract.test.mjs"
+      - ".github/workflows/employee-invitation-token-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  token-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify invitation lifecycle contracts
+        run: node --test tests/employee-invitation-token-contract.test.mjs
