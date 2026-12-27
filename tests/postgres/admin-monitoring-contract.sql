@@ -49,7 +49,7 @@ DECLARE
   qty numeric;
   ledger numeric;
   unknown_count bigint;
-  item_count bigint;
+  v_item_count bigint;
   transfer_qty numeric;
 BEGIN
   SELECT quantity_available INTO qty
@@ -66,10 +66,10 @@ BEGIN
     RAISE EXCEPTION 'warehouse ledger mismatch: quantity %, unknown %', ledger, unknown_count;
   END IF;
 
-  SELECT item_count, total_quantity INTO item_count, transfer_qty
+  SELECT item_count, total_quantity INTO v_item_count, transfer_qty
   FROM public.akbms_admin_read_transfers(current_date,current_date);
-  IF item_count IS DISTINCT FROM 2 OR transfer_qty IS DISTINCT FROM 9 THEN
-    RAISE EXCEPTION 'transfer summary mismatch: items %, quantity %', item_count, transfer_qty;
+  IF v_item_count IS DISTINCT FROM 2 OR transfer_qty IS DISTINCT FROM 9 THEN
+    RAISE EXCEPTION 'transfer summary mismatch: items %, quantity %', v_item_count, transfer_qty;
   END IF;
 END
 $authorized$;
