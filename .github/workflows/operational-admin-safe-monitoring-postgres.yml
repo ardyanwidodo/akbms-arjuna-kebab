@@ -7,15 +7,6 @@ on:
       - "tests/postgres/admin-monitoring-fixture.sql"
       - "tests/postgres/admin-monitoring-contract.sql"
       - ".github/workflows/operational-admin-safe-monitoring-postgres.yml"
-  push:
-    branches:
-      - feat/admin-safe-monitoring-ui
-      - test/admin-monitoring-postgres-contract
-    paths:
-      - "supabase/migrations/*admin_safe_monitoring_inventory.sql"
-      - "tests/postgres/admin-monitoring-fixture.sql"
-      - "tests/postgres/admin-monitoring-contract.sql"
-      - ".github/workflows/operational-admin-safe-monitoring-postgres.yml"
 
 permissions:
   contents: read
