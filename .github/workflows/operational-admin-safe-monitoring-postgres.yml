@@ -1,0 +1,38 @@
+name: Operational Admin monitoring PostgreSQL contract tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*admin_safe_monitoring_inventory.sql"
+      - "tests/postgres/admin-monitoring-fixture.sql"
+      - "tests/postgres/admin-monitoring-contract.sql"
+      - ".github/workflows/operational-admin-safe-monitoring-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-contract:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: akbms_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d akbms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create isolated schema fixture
+        run: psql "postgresql://postgres:postgres@localhost:5432/akbms_test" -v ON_ERROR_STOP=1 -f tests/postgres/admin-monitoring-fixture.sql
+      - name: Apply operational Admin monitoring migration
+        run: psql "postgresql://postgres:postgres@localhost:5432/akbms_test" -v ON_ERROR_STOP=1 -f supabase/migrations/20261227000100_admin_safe_monitoring_inventory.sql
+      - name: Verify privileges, authorization, stock math, and transfer bounds
+        run: psql "postgresql://postgres:postgres@localhost:5432/akbms_test" -v ON_ERROR_STOP=1 -f tests/postgres/admin-monitoring-contract.sql
