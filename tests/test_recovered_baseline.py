@@ -10,22 +10,16 @@ class RecoveredBaselineTests(unittest.TestCase):
     def test_accepts_complete_ordered_archive(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "baseline.md"
+            fence = "`" * 3
             headings = []
-            blocks = []
             for index in range(69):
-                version = f"20261211{index:06d}"
+                version = str(int("20261211190512") + index)
                 headings.append(f"## {version} — migration_{index}")
-                blocks.append("SELECT 1;")
-            content = (
-                "# Reference archive\n"
-                + "\n".join(
-                    heading + "\n\n\`\`\`sql\n" + block + "\n\`\`\`"
-                    for heading, block in zip(headings, blocks)
-                )
+            headings[-1] = "## 20261212175705 — migration_68"
+            content = "# Reference archive\n" + "\n".join(
+                heading + "\n\n" + fence + "sql\nSELECT 1;\n" + fence
+                for heading in headings
             )
-            # Use the real documented boundaries in this isolated fixture.
-            content = content.replace("20261211000000", "20261211190512", 1)
-            content = content.replace("20261211000068", "20261212175705", 1)
             path.write_text(content, encoding="utf-8")
             versions = validate_archive(path)
             self.assertEqual(len(versions), 69)
@@ -33,8 +27,9 @@ class RecoveredBaselineTests(unittest.TestCase):
     def test_rejects_missing_record(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "baseline.md"
+            fence = "`" * 3
             path.write_text(
-                "## 20261211190512 — first\n\n\`\`\`sql\nSELECT 1;\n\`\`\`",
+                "## 20261211190512 — first\n\n" + fence + "sql\nSELECT 1;\n" + fence,
                 encoding="utf-8",
             )
             with self.assertRaisesRegex(ValueError, "Expected 69"):
