@@ -1,0 +1,29 @@
+name: Recovered production migration archive integrity
+
+on:
+  pull_request:
+    paths:
+      - "docs/recovered-production-migration-baseline.md"
+      - "scripts/validate_recovered_baseline.py"
+      - ".github/workflows/recovered-baseline-integrity.yml"
+  push:
+    branches:
+      - test/recovered-baseline-archive-integrity
+    paths:
+      - "docs/recovered-production-migration-baseline.md"
+      - "scripts/validate_recovered_baseline.py"
+      - ".github/workflows/recovered-baseline-integrity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  archive-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate recovered archive metadata and ordering
+        run: python scripts/validate_recovered_baseline.py
