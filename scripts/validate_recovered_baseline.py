@@ -18,7 +18,9 @@ EXPECTED_LAST = "20261212175705"
 def validate_archive(path: Path) -> list[str]:
     content = path.read_text(encoding="utf-8")
     versions = HEADING.findall(content)
-    sql_blocks = re.findall(r"^\`\`\`sql\s*\n(.*?)^\`\`\`\s*$", content, re.MULTILINE | re.DOTALL)
+    fence = "`" * 3
+    block_pattern = r"^" + re.escape(fence) + r"sql\s*\n(.*?)^" + re.escape(fence) + r"\s*$"
+    sql_blocks = re.findall(block_pattern, content, re.MULTILINE | re.DOTALL)
     if len(versions) != EXPECTED_COUNT:
         raise ValueError(f"Expected {EXPECTED_COUNT} migration headings, found {len(versions)}")
     if len(sql_blocks) != EXPECTED_COUNT:
