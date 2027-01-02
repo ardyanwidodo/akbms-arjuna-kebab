@@ -5,6 +5,7 @@ on:
     paths:
       - "docs/recovered-production-migration-baseline.md"
       - "scripts/validate_recovered_baseline.py"
+      - "tests/test_recovered_baseline.py"
       - ".github/workflows/recovered-baseline-integrity.yml"
   push:
     branches:
